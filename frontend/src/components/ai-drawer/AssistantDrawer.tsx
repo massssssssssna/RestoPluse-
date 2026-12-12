@@ -9,6 +9,7 @@ import { menuMatrix, todayTotals } from "@/lib/mock/analytics";
 import type { DemoState } from "@/lib/mock/seed";
 import { api, IS_LIVE } from "@/lib/api/client";
 import { VoicePanel } from "./VoicePanel";
+import { AiText, toolLabel } from "./AiText";
 
 type Msg = { role: "user" | "ai"; text: string; tools?: string[] };
 
@@ -210,25 +211,32 @@ export function AssistantDrawer({
                   <p className="max-w-[85%] rounded-lg rounded-br-sm bg-ink px-3.5 py-2.5 text-[13.5px] text-white">{m.text}</p>
                 </div>
               ) : (
-                <div key={i} className="space-y-2">
-                  {m.tools && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {m.tools.map((t) => (
-                        <span key={t} className="tabular-nums-mono inline-flex h-5 items-center gap-1 rounded border border-hairline bg-surface-subtle px-1.5 text-[10.5px] text-ink-muted">
-                          <Sparkles size={10} /> {t}
-                        </span>
-                      ))}
+                <div key={i} className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-[#E6D3C6] bg-accent-soft text-accent" aria-hidden>
+                    <Sparkles size={13} />
+                  </span>
+                  <div className="min-w-0 max-w-[88%] space-y-1.5">
+                    <div className="rounded-lg rounded-tl-sm border border-hairline bg-surface-subtle px-3.5 py-2.5 text-[13.5px] leading-relaxed text-ink">
+                      <AiText text={m.text} />
                     </div>
-                  )}
-                  <p className="whitespace-pre-line text-[13.5px] leading-relaxed text-ink">{m.text}</p>
+                    {m.tools && (
+                      <div className="flex flex-wrap gap-1.5 pl-0.5">
+                        {m.tools.map((t) => (
+                          <span key={t} className="inline-flex h-5 items-center rounded border border-hairline bg-surface px-1.5 text-[10.5px] text-ink-muted">
+                            Checked: {toolLabel(t)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )
             )}
             {thinking && (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 pl-[38px]">
                 {thinking.map((t) => (
                   <span key={t} className="tabular-nums-mono inline-flex h-6 items-center gap-1.5 rounded border border-[#E6D3C6] bg-accent-soft px-2 text-[11px] text-accent">
-                    <Loader2 size={11} className="animate-spin" /> {t === "thinking" ? "Thinking" : `Fetching ${t.replace(/^get_/, "").replace(/_/g, " ")}`}
+                    <Loader2 size={11} className="animate-spin" /> {t === "thinking" ? "Thinking" : `Checking ${toolLabel(t).toLowerCase()}`}
                   </span>
                 ))}
               </div>
