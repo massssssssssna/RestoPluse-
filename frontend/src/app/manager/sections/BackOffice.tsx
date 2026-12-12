@@ -28,6 +28,7 @@ import { RankedBars } from "@/components/charts/Charts";
 import { cn } from "@/lib/cn";
 import { formatPKR, formatPKTDateTime } from "@/lib/format";
 import { REFUND_LABEL, refundBreakdown } from "@/lib/mock/analytics";
+import { waiterRoster } from "@/lib/shifts";
 import type { DemoState } from "@/lib/mock/seed";
 import { demo } from "@/lib/data";
 import type { MenuItemDTO, OrderSnapshotDTO, StaffAccountDTO } from "@/lib/types/domain";
@@ -350,17 +351,14 @@ export function FloorsSection({ s }: { s: DemoState }) {
   const [seats, setSeats] = useState("4");
   const [newFloor, setNewFloor] = useState("");
   const tables = s.tables.filter((t) => t.floor_id === floor);
-  const waiters = s.waiters ?? s.staff.filter((u) => u.role === "WAITER" && u.is_active).map((u) => ({ id: u.id, name: u.name }));
+  const roster = waiterRoster(s);
+  const onShift = roster.filter((w) => w.startedAt !== null);
 
   // Passwords are shown once when made (never stored in the browser), so copy only the login email.
   function copy(t: (typeof tables)[number]) {
     void navigator.clipboard?.writeText(t.kiosk_email);
     setCopied(t.id);
     window.setTimeout(() => setCopied(null), 1600);
-  }
-
-  async function giveFloor(waiterId: string) {
-    for (const t of tables) if (t.assigned_waiter_id !== (waiterId || null)) await demo.assignTableWaiter(t.id, waiterId || null);
   }
 
   return (
@@ -391,13 +389,38 @@ export function FloorsSection({ s }: { s: DemoState }) {
           <Input value={newFloor} onChange={(e) => setNewFloor(e.target.value)} placeholder="New floor name" className="h-8 w-40 text-[12.5px]" />
           <Button size="sm" type="submit" variant="ghost" disabled={!newFloor.trim()}>Add floor</Button>
         </form>
-        <label className="ml-auto flex items-center gap-2 text-[12.5px] text-ink-secondary">
-          Whole floor to
-          <Select className="h-8 w-44 text-[12.5px]" value="" onChange={(e) => void giveFloor(e.target.value)} aria-label="Give every table on this floor to a waiter">
-            <option value="" disabled>Pick a waiter…</option>
-            {waiters.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </Select>
-        </label>
+      </div>
+      {/* Every waiter on shift serves every table; iPad orders go to whoever is least busy. */}
+      <div className="mx-4 mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2.5 sm:mx-5">
+        <span className="tabular-nums-mono mr-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+          Waiters on shift · {onShift.length}/{roster.length}
+        </span>
+        {roster.map((w) => (
+          <span
+            key={w.id}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full border pr-1 pl-2.5 text-[12.5px]",
+              w.startedAt !== null ? "border-[#C3D2C5] bg-[#EDF1EB] text-ink" : "border-hairline bg-surface text-ink-muted"
+            )}
+          >
+            <span className={cn("size-1.5 rounded-full", w.startedAt !== null ? "bg-status-green" : "bg-hairline-strong")} />
+            {w.name}
+            {w.startedAt !== null ? (
+              <button
+                onClick={() => void demo.endShift(w.id)}
+                className="ml-0.5 h-6 rounded-full px-2 text-[11.5px] text-ink-secondary hover:bg-white hover:text-ink"
+                aria-label={`End ${w.name}'s shift`}
+              >
+                End shift
+              </button>
+            ) : (
+              <span className="pr-2 text-[11.5px]">off</span>
+            )}
+          </span>
+        ))}
+        <span className="basis-full text-[11.5px] text-ink-muted">
+          Every waiter on shift serves every table. Table iPad orders go to whoever is least busy; calls reach all of them.
+        </span>
       </div>
       <div className="grid gap-3 px-4 pb-5 sm:grid-cols-2 sm:px-5 xl:grid-cols-3">
         {tables.map((t) => (
@@ -409,18 +432,6 @@ export function FloorsSection({ s }: { s: DemoState }) {
               </div>
               <Badge tone={TABLE_TONE[t.status].tone} dot>{TABLE_TONE[t.status].label}</Badge>
             </div>
-            <label className="mt-3 flex items-center gap-2 text-[12.5px] text-ink-secondary">
-              Waiter
-              <Select
-                className="h-8 flex-1 text-[12.5px]"
-                value={t.assigned_waiter_id ?? ""}
-                onChange={(e) => void demo.assignTableWaiter(t.id, e.target.value || null)}
-                aria-label={`Waiter for ${t.name}`}
-              >
-                <option value="">No section (anyone can take it)</option>
-                {waiters.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </Select>
-            </label>
             <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-dashed border-hairline-strong bg-canvas px-3 py-2">
               <span className="min-w-0">
                 <span className="tabular-nums-mono block truncate text-[12px]">{t.kiosk_email}</span>
