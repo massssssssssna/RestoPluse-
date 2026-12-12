@@ -18,14 +18,14 @@ import {
 import { Logo } from "@/components/brand/Logo";
 import { cartTotal, Plate, useCart } from "@/components/pos/MenuPad";
 import { Button } from "@/components/ui/Button";
-import { VoidButton } from "@/components/pos/VoidButton";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { Modal } from "@/components/ui/Overlay";
 import { cn } from "@/lib/cn";
 import { formatPKR } from "@/lib/format";
 import { demo, useDemo } from "@/lib/data";
 import { signOutEverywhere, useSession } from "@/lib/useSession";
-import type { OrderSnapshotDTO } from "@/lib/types/domain";
+import { ReviewFlow } from "@/app/review/ReviewFlow";
+import { OrderJourney } from "./OrderJourney";
 
 /** Staff PIN that unlocks the tablet (set NEXT_PUBLIC_KIOSK_PIN to change it). */
 const KIOSK_PIN = process.env.NEXT_PUBLIC_KIOSK_PIN || "1234";
@@ -45,6 +45,9 @@ export function TableKiosk() {
   const [detail, setDetail] = useState<string | null>(null);
   const cart = useCart();
   const [sending, setSending] = useState(false);
+  const [tab, setTab] = useState<"tray" | "orders">("tray");
+  const [reviewToken, setReviewToken] = useState<string | null>(null);
+  const [reviewed, setReviewed] = useState<string[]>([]);
 
   const menu = useMemo(
     () => s.menu.filter((m) => (cat === "popular" ? m.is_trending : m.category_id === cat)),
@@ -53,6 +56,9 @@ export function TableKiosk() {
   const live = s.orders
     .filter((o) => o.table_name_snapshot === table.name && ["PENDING", "PREPARING", "READY"].includes(o.status))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // Tickets waiting in the kitchen ahead of each of ours (the demo knows every order; live sends its own estimate).
+  const ahead = (o: (typeof live)[number]) =>
+    s.orders.filter((x) => x.status === "PENDING" && x.created_at < o.created_at).length;
   const req = (k: "CALL_WAITER" | "REQUEST_BILL") => s.requests.some((r) => r.table_id === TABLE_ID && r.kind === k && !r.resolved);
   const comingName = s.requests.find((r) => r.table_id === TABLE_ID && r.kind === "CALL_WAITER" && !r.resolved)?.claimed_by_name;
 
@@ -71,6 +77,8 @@ export function TableKiosk() {
     window.setTimeout(() => {
       setThanks(true);
       setTrayOpen(false);
+      setReviewToken(null);
+      setTab("tray");
       clearCart();
     }, 0);
   }, [live.length, s.orders, table?.name, clearCart]);
@@ -97,23 +105,57 @@ export function TableKiosk() {
     if (o) {
       cart.clear();
       setSent(o.order_number);
-      setTrayOpen(false);
+      setTab("orders");
       window.setTimeout(() => setSent(null), 4000);
     }
   }
 
+  const showOrders = tab === "orders" && live.length > 0;
   const tray = (
     <div className="flex h-full min-h-0 flex-col">
-      {live.length > 0 && (
-        <div className="space-y-2 border-b border-hairline p-4">
-          {live.map((o) => <Tracker key={o.id} o={o} />)}
-        </div>
-      )}
-      <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <p className="font-display text-[16px] font-semibold">Your table tray</p>
-        <span className="tabular-nums-mono text-[12px] text-ink-muted">{count} item{count === 1 ? "" : "s"}</span>
+      {/* Tabs: the tray stays on top; the order journey lives one tap away and never pushes the tray down. */}
+      <div className="flex shrink-0 gap-1 border-b border-hairline px-3 pt-3 pr-14 lg:pr-3">
+        {([
+          { k: "tray", label: "Your tray", n: count },
+          { k: "orders", label: "Your orders", n: live.length },
+        ] as const).map((t) => (
+          <button
+            key={t.k}
+            onClick={() => setTab(t.k)}
+            disabled={t.k === "orders" && !live.length}
+            className={cn(
+              "relative flex h-12 flex-1 items-center justify-center gap-2 text-[14px] font-medium transition-colors disabled:text-ink-muted/60",
+              (t.k === "orders" ? showOrders : !showOrders) ? "text-ink" : "text-ink-muted hover:text-ink-secondary"
+            )}
+          >
+            {t.label}
+            <span
+              className={cn(
+                "tabular-nums-mono min-w-[22px] rounded-full px-1.5 py-0.5 text-[11.5px] font-semibold",
+                (t.k === "orders" ? showOrders : !showOrders) ? "bg-ink text-white" : "bg-surface-subtle text-ink-secondary"
+              )}
+            >
+              {t.n}
+            </span>
+            {(t.k === "orders" ? showOrders : !showOrders) && <span className="absolute inset-x-3 -bottom-px h-[2px] rounded-full bg-ink" />}
+          </button>
+        ))}
       </div>
-      <div className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-3">
+      {showOrders ? (
+        <div className="scrollbar-thin min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+          {live.map((o) => (
+            <OrderJourney
+              key={o.id}
+              o={o}
+              menu={s.menu}
+              queueAhead={ahead(o)}
+              reviewed={reviewed.includes(o.qr_review_token ?? "-")}
+              onReview={setReviewToken}
+            />
+          ))}
+        </div>
+      ) : (
+      <div className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pt-3 pb-3">
         {cart.lines.length === 0 ? (
           <div className="hatch flex flex-col items-center rounded-lg border border-dashed border-hairline-strong px-4 py-10 text-center">
             <ShoppingBasket size={26} strokeWidth={1.4} className="text-ink-muted" />
@@ -147,6 +189,7 @@ export function TableKiosk() {
           })
         )}
       </div>
+      )}
       <div className="border-t border-hairline bg-surface p-4">
         <div className="mb-3 flex items-center justify-between">
           <span className="text-[13px] text-ink-secondary">Subtotal</span>
@@ -263,7 +306,7 @@ export function TableKiosk() {
         </main>
 
         {/* Landscape tray */}
-        <aside className="hidden w-[320px] shrink-0 border-l border-hairline bg-canvas lg:block">{tray}</aside>
+        <aside className="hidden w-[360px] shrink-0 border-l border-hairline bg-canvas lg:block">{tray}</aside>
       </div>
 
       {/* Portrait: bottom bar + drawer */}
@@ -273,7 +316,7 @@ export function TableKiosk() {
             <ShoppingBasket size={20} />
             <span className="text-left">
               <span className="block text-[15px] font-semibold">View tray · {count} item{count === 1 ? "" : "s"}</span>
-              {live[0] && <span className="block text-[12px] text-white/60">#{live[0].order_number} · {live[0].status === "READY" ? "Ready!" : live[0].status === "PREPARING" ? "Cooking" : "Received"}</span>}
+              {live[0] && <span className="block text-[12px] text-white/60">#{live[0].order_number} · {live[0].served_at ? "Served" : live[0].status === "READY" ? "Ready, on its way" : live[0].status === "PREPARING" ? "Cooking" : "Received"}</span>}
             </span>
           </span>
           <span className="tabular-nums-mono text-[15px] font-semibold">{formatPKR(total)}</span>
@@ -294,7 +337,7 @@ export function TableKiosk() {
           <span className="flex size-10 items-center justify-center rounded-full bg-status-green"><ChefHat size={19} /></span>
           <div>
             <p className="text-[15px] font-semibold">Order #{sent} sent to the kitchen</p>
-            <p className="text-[12.5px] text-white/60">Track it live in your tray.</p>
+            <p className="text-[12.5px] text-white/60">Follow it live under Your orders.</p>
           </div>
         </div>
       )}
@@ -303,10 +346,21 @@ export function TableKiosk() {
         <div className="fixed inset-0 z-[60] flex animate-fade flex-col items-center justify-center bg-canvas px-8 text-center" role="status" aria-live="polite">
           <Logo size={40} showWordmark={false} />
           <p className="mt-6 font-display text-4xl font-bold tracking-[-0.02em]">Thank you for dining with us</p>
-          <p className="mt-3 max-w-md text-[15px] text-ink-secondary">Your bill is settled. Scan the QR on your receipt to tell us how we did.</p>
+          <p className="mt-3 max-w-md text-[15px] text-ink-secondary">Your bill is settled. If you left a review, it has now reached the manager. You can also scan the QR on your receipt.</p>
           <Button size="xl" variant="ink" className="mt-8" onClick={() => setThanks(false)}>
             Start a new order
           </Button>
+        </div>
+      )}
+
+      {reviewToken && (
+        <div className="fixed inset-0 z-[55] animate-fade bg-canvas" role="dialog" aria-label="Review your meal">
+          <ReviewFlow
+            token={reviewToken}
+            embedded
+            onClose={() => setReviewToken(null)}
+            onSubmitted={() => setReviewed((r) => [...r, reviewToken])}
+          />
         </div>
       )}
 
@@ -366,47 +420,6 @@ export function TableKiosk() {
           </div>
         </div>
       </Modal>
-    </div>
-  );
-}
-
-function Tracker({ o }: { o: OrderSnapshotDTO }) {
-  const idx = ["PENDING", "PREPARING", "READY"].indexOf(o.status);
-  const label = ["Received", "Cooking", "Ready"];
-  const served = !!o.served_at;
-  return (
-    <div className={cn("rounded-lg border p-3", idx === 2 ? "border-[#C3D2C5] bg-[#EDF1EB]" : "border-hairline bg-surface")}>
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 text-[13px] font-semibold">
-          <span className={cn("size-2 rounded-full", idx === 2 ? "bg-status-green" : "animate-pulse-dot bg-accent")} />
-          Order #{o.order_number}
-        </p>
-        <span className={cn("text-[12px] font-medium", idx === 2 ? "text-status-green" : "text-accent")} aria-live="polite">
-          {served ? "Served. Enjoy!" : idx === 2 ? "Ready, on its way" : label[idx]}
-        </span>
-      </div>
-      {o.server_name_snapshot && <p className="mt-0.5 text-[11.5px] text-ink-muted">Your waiter: {o.server_name_snapshot.split(" ")[0]}</p>}
-      <ul className="mt-2 space-y-0.5 text-[12.5px]">
-        {o.items.map((it) => (
-          <li key={it.id} className={cn("flex items-center gap-1.5", it.voided_at && "text-ink-muted line-through")}>
-            <span className="tabular-nums-mono font-semibold">{it.qty}×</span> {it.item_name_snapshot}
-            {/* Guests can take a dish off only until the kitchen starts it. */}
-            {o.status === "PENDING" && !it.voided_at && (
-              <VoidButton label={it.item_name_snapshot} onVoid={(reason) => demo.voidItem(o.id, it.id, reason)} />
-            )}
-          </li>
-        ))}
-      </ul>
-      {!served && (
-        <div className="mt-2.5 grid grid-cols-3 gap-1">
-          {label.map((l, i) => (
-            <div key={l}>
-              <div className={cn("h-1.5 rounded-full transition-colors duration-500", i <= idx ? (idx === 2 ? "bg-status-green" : "bg-accent") : "bg-surface-subtle")} />
-              <p className={cn("mt-1 text-[10.5px]", i <= idx ? "text-ink" : "text-ink-muted")}>{l}</p>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
