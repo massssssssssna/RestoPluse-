@@ -1,4 +1,5 @@
 """RestoPulse+ Django settings. Every secret comes from backend/.env (see .env.example)."""
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -198,6 +199,9 @@ LOGGING = {
     "loggers": {
         # Our own JSON request line replaces Django's plain "Bad Request: ..." lines.
         "django.request": {"level": "ERROR"},
-        "restopulse.requests": {"level": env("REQUEST_LOG_LEVEL", default="INFO"), "propagate": True},
+        "restopulse.requests": {
+            "level": "WARNING" if "test" in sys.argv else env("REQUEST_LOG_LEVEL", default="INFO"),
+            "propagate": True,
+        },
     },
 }
