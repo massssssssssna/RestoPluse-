@@ -6,7 +6,7 @@ from apps.core.utils import money, now
 from apps.realtime.publish import publish_order
 
 from ..models import Order, RefundLedger
-from ..selectors import open_shift_for
+from .billing import _locked_open_shift
 
 
 @transaction.atomic
@@ -16,14 +16,16 @@ def refund(cashier, order_id, data):
     order = Order.objects.select_for_update().get(pk=order_id, tenant_id=cashier.tenant_id)
     if order.status not in ("PAID", "PARTIALLY_REFUNDED"):
         raise BusinessRuleError("Only paid orders can be refunded.")
-    remaining = money(order.paid_amount - order.refunded_total)
+    remaining = money(order.paid_total - order.refunded_total)
     amount = remaining if data["refund_type"] == "FULL" else money(data["amount_pkr"])
     if amount <= 0 or amount > remaining:
         raise BusinessRuleError(f"Refund must be between PKR 0.01 and PKR {remaining}.")
     note = data["reason_note"].strip()
     if len(note) < 15:
         raise BusinessRuleError("Explain the refund in at least 15 characters.")
-    shift = open_shift_for(cashier)
+    shift = _locked_open_shift(cashier)
+    if shift is None:
+        raise BusinessRuleError("Open your cashier shift first: refund cash must come out of a counted drawer.")
     entry = RefundLedger.objects.create(
         tenant_id=order.tenant_id, order=order, order_number_snapshot=order.order_number,
         refund_type=data["refund_type"], reason_category=data["reason_category"], reason_note=note, amount=amount,
@@ -31,7 +33,7 @@ def refund(cashier, order_id, data):
         shift=shift, shift_label_snapshot=shift.shift_label if shift else "", created_at=now(),
     )
     order.refunded_total = money(order.refunded_total + amount)
-    order.status = "REFUNDED" if order.refunded_total >= order.paid_amount else "PARTIALLY_REFUNDED"
+    order.status = "REFUNDED" if order.refunded_total >= order.paid_total else "PARTIALLY_REFUNDED"
     order.save(update_fields=["refunded_total", "status"])
     loss = " · kitchen loss (stock not returned)" if entry.kitchen_loss else ""
     record_event(

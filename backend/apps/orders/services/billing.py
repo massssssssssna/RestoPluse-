@@ -26,8 +26,9 @@ def open_shift(cashier, label, opening_float):
         raise Conflict("You already have an open shift.", code="SHIFT_OPEN")
 
 
+@transaction.atomic
 def close_shift(cashier, counted=None):
-    shift = open_shift_for(cashier)
+    shift = _locked_open_shift(cashier)
     if not shift:
         raise BusinessRuleError("No open shift.")
     shift.closed_at = now()
@@ -59,46 +60,76 @@ def _apply_loyalty(order, phone, redeem, payable):
     return customer, earned, redeem, payable
 
 
+def _locked_open_shift(cashier):
+    """Lock the cashier's open shift row so a payment can't land on a shift that is closing."""
+    return CashierShift.objects.select_for_update().filter(cashier=cashier, closed_at__isnull=True).first()
+
+
 @transaction.atomic
 def pay(cashier, order_id, data, idempotency_key):
-    """Idempotent settlement. Same Idempotency-Key twice returns the first result."""
-    if not idempotency_key or len(idempotency_key) < 8:
-        raise BusinessRuleError("Send an Idempotency-Key header (8+ characters) so a double click never bills twice.")
+    """Idempotent settlement, with split bills.
+
+    - Locks the order first, then checks the Idempotency-Key, so two identical requests at the same
+      moment are serialised: the second one returns the first receipt instead of failing.
+    - `amount_pkr` pays part of the bill (split by items or equal parts). The order closes as PAID
+      only when the whole amount is in. Discount and loyalty apply on the first payment only.
+    """
+    if not idempotency_key or not 8 <= len(idempotency_key) <= 80:
+        raise BusinessRuleError("Send an Idempotency-Key header (8-80 characters) so a double click never bills twice.")
+    order = Order.objects.select_for_update().filter(pk=order_id, tenant_id=cashier.tenant_id).first()
+    if order is None:
+        raise BusinessRuleError("Order not found.")
     existing = PaymentRecord.objects.filter(tenant_id=cashier.tenant_id, idempotency_key=idempotency_key).first()
     if existing:
-        if existing.order_id != order_id:
+        if existing.order_id != order.id:
             raise Conflict("This Idempotency-Key was already used for another order.", code="IDEMPOTENCY_REUSED")
-        return Order.objects.get(pk=order_id), existing, False
-    shift = open_shift_for(cashier)
-    if shift is None:
-        raise BusinessRuleError("Open your cashier shift before taking payments.")
-    order = Order.objects.select_for_update().get(pk=order_id, tenant_id=cashier.tenant_id)
+        return order, existing, False
     if order.status not in ("PENDING", "PREPARING", "READY"):
         raise Conflict(f"Order {order.order_number} is already {order.status}.", code="ORDER_CLOSED")
-    discount = money(min(Decimal(data.get("discount_pkr") or 0), order.gross_total))
-    payable = money(order.gross_total - discount)
-    phone = (data.get("loyalty_phone") or "").strip()
-    customer, earned, redeemed, payable = _apply_loyalty(order, phone, data.get("redeem_points", 0), payable)
-    discount = money(order.gross_total - payable)  # manual discount + redeemed points
+    shift = _locked_open_shift(cashier)
+    if shift is None:
+        raise BusinessRuleError("Open your cashier shift before taking payments.")
+
+    first = order.paid_total == 0
+    customer, earned, redeemed = order.loyalty_customer, order.points_earned, order.points_redeemed
+    if first:
+        discount = money(min(Decimal(data.get("discount_pkr") or 0), order.gross_total))
+        payable_total = money(order.gross_total - discount)
+        phone = (data.get("loyalty_phone") or "").strip()
+        customer, earned, redeemed, payable_total = _apply_loyalty(order, phone, data.get("redeem_points", 0), payable_total)
+        order.discount = money(order.gross_total - payable_total)  # manual discount + redeemed points
+    elif data.get("discount_pkr") or data.get("redeem_points") or data.get("loyalty_phone"):
+        raise BusinessRuleError("Discounts and loyalty go on the first part of a split bill.")
+    remaining = money(order.gross_total - order.discount - order.paid_total)
+    amount = money(data["amount_pkr"]) if data.get("amount_pkr") is not None else remaining
+    if amount <= 0 or amount > remaining:
+        raise BusinessRuleError(f"Pay between PKR 0.01 and PKR {remaining}.")
     cash_received = data.get("cash_received_pkr")
-    if data["method"] == "CASH" and cash_received is not None and cash_received < payable:
-        raise BusinessRuleError("Cash received is less than the bill.")
-    change = money(cash_received - payable) if data["method"] == "CASH" and cash_received is not None else Decimal("0.00")
+    if data["method"] == "CASH" and cash_received is not None and cash_received < amount:
+        raise BusinessRuleError("Cash received is less than the amount being paid.")
+    change = money(cash_received - amount) if data["method"] == "CASH" and cash_received is not None else Decimal("0.00")
     at = now()
     payment = PaymentRecord.objects.create(
         tenant_id=order.tenant_id, order=order, idempotency_key=idempotency_key, method=data["method"],
-        amount=payable, discount=discount, cash_received=cash_received, change_due=change, cashier=cashier,
-        cashier_name_snapshot=cashier.name, shift=shift, created_at=at,
+        amount=amount, discount=order.discount if first else Decimal("0.00"), cash_received=cash_received,
+        change_due=change, cashier=cashier, cashier_name_snapshot=cashier.name, shift=shift, created_at=at,
     )
-    order.status, order.paid_at, order.discount = "PAID", at, discount
-    order.cashier, order.cashier_name_snapshot, order.shift = cashier, cashier.name, shift
-    order.payment_method, order.loyalty_customer = data["method"], customer
-    order.points_earned, order.points_redeemed = earned, redeemed
-    order.save()
-    if order.table_id:
-        TableRequest.objects.filter(table_id=order.table_id, kind="REQUEST_BILL", resolved=False).update(
-            resolved=True, resolved_at=at, resolved_by_name=cashier.name
-        )
-    issue_review_token(order)
-    transaction.on_commit(lambda: publish_order(order, "order.paid"))
+    order.paid_total = money(order.paid_total + amount)
+    order.loyalty_customer, order.points_earned, order.points_redeemed = customer, earned, redeemed
+    fields = ["paid_total", "discount", "loyalty_customer", "points_earned", "points_redeemed"]
+    fully_paid = order.paid_total >= money(order.gross_total - order.discount)
+    if fully_paid:
+        order.status, order.paid_at = "PAID", at
+        order.cashier, order.cashier_name_snapshot, order.shift = cashier, cashier.name, shift
+        methods = set(order.payments.values_list("method", flat=True)) | {data["method"]}
+        order.payment_method = methods.pop() if len(methods) == 1 else "SPLIT"
+        fields += ["status", "paid_at", "cashier", "cashier_name_snapshot", "shift", "payment_method"]
+    order.save(update_fields=fields)
+    if fully_paid:
+        if order.table_id:
+            TableRequest.objects.filter(table_id=order.table_id, kind="REQUEST_BILL", resolved=False).update(
+                resolved=True, resolved_at=at, resolved_by_name=cashier.name
+            )
+        issue_review_token(order)
+    transaction.on_commit(lambda: publish_order(order, "order.paid" if fully_paid else "order.part_paid"))
     return order, payment, True
