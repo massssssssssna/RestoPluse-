@@ -46,7 +46,8 @@ export function openSocket(
 
   const connect = () => {
     if (closed) return;
-    onStatus("connecting");
+    // Retries keep showing "offline" so the banner doesn't flicker on every attempt.
+    if (attempt === 0) onStatus("connecting");
     ws = new WebSocket(`${wsBase()}${path}`);
     ws.onopen = () => {
       attempt = 0;

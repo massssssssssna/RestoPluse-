@@ -50,6 +50,9 @@ export const PORTAL_ROLES: Record<string, UserRole> = {
 
 /** Mock-mode session details per demo role (live mode reads /api/v1/auth/me instead). */
 export const DEMO_SESSION_EXTRA: Partial<Record<UserRole, Partial<SessionUserDTO>>> = {
+  // Same ids as the seeded staff so "my orders" and claims line up with the mock data.
+  WAITER: { id: "u_w1" },
+  CASHIER: { id: "u_c1" },
   TABLE_CUSTOMER: { table_id: "tb_05", table_name: "T-05", floor_id: "f_ground", floor_name: "Ground Floor" },
 };
 

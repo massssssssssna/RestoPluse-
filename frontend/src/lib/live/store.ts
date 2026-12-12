@@ -61,7 +61,7 @@ const empty = (): DemoState => ({
 
 let state: DemoState = empty();
 let session: SessionUserDTO | null = null;
-let socketStatus: SocketStatus = "offline";
+let socketStatus: SocketStatus = "connecting";
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -90,7 +90,7 @@ export function useSocketStatus(): SocketStatus {
       return () => listeners.delete(l);
     },
     () => socketStatus,
-    () => "offline" as SocketStatus
+    () => "connecting" as SocketStatus
   );
 }
 
