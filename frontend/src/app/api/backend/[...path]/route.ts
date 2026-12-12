@@ -1,0 +1,102 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+/**
+ * BFF proxy: browser -> /api/backend/* -> Django /api/v1/*.
+ * - The access token never reaches JavaScript: it lives in the HttpOnly rp_access cookie and is
+ *   sent upstream as a Bearer header.
+ * - Django's Set-Cookie headers (rp_access, rp_refresh) are passed back to the browser.
+ * - Cookies are forwarded upstream so /auth/refresh can read rp_refresh.
+ */
+const DJANGO_API_BASE_URL = process.env.DJANGO_API_BASE_URL || "http://127.0.0.1:8000";
+const AUTH_COOKIES = ["rp_access", "rp_refresh"];
+
+async function proxyToDjango(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  if (process.env.NEXT_PUBLIC_API_MODE !== "django") {
+    return NextResponse.json(
+      {
+        error: {
+          code: "MOCK_MODE_ACTIVE",
+          message: "The frontend is in mock mode. Set NEXT_PUBLIC_API_MODE=django in .env.local to use the backend.",
+        },
+      },
+      { status: 501 }
+    );
+  }
+
+  const { path } = await context.params;
+  const joined = path.join("/");
+  // Django routes mostly end with "/" for collections; keep what the caller sent.
+  const trailing = request.nextUrl.pathname.endsWith("/") ? "/" : "";
+  const upstreamUrl = new URL(`/api/v1/${joined}${trailing}`, DJANGO_API_BASE_URL);
+  upstreamUrl.search = request.nextUrl.search;
+
+  const headers = new Headers();
+  const contentType = request.headers.get("content-type");
+  if (contentType) headers.set("content-type", contentType);
+  headers.set("accept", "application/json");
+  const idempotencyKey = request.headers.get("idempotency-key");
+  if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
+
+  const cookieHeader = AUTH_COOKIES.map((name) => {
+    const value = request.cookies.get(name)?.value;
+    return value ? `${name}=${value}` : null;
+  })
+    .filter(Boolean)
+    .join("; ");
+  if (cookieHeader) headers.set("cookie", cookieHeader);
+
+  const accessToken = request.cookies.get("rp_access")?.value;
+  const isPublic = joined === "auth/login" || joined === "auth/refresh" || joined.startsWith("reviews/public");
+  if (accessToken && !isPublic) headers.set("authorization", `Bearer ${accessToken}`);
+
+  const hasBody = !["GET", "HEAD"].includes(request.method);
+  let upstream: Response;
+  try {
+    upstream = await fetch(upstreamUrl, {
+      method: request.method,
+      headers,
+      body: hasBody ? await request.arrayBuffer() : undefined,
+      cache: "no-store",
+      redirect: "manual",
+    });
+  } catch {
+    return NextResponse.json(
+      { error: { code: "BACKEND_OFFLINE", message: "Can't reach the RestoPulse server. Is Django running on port 8000?" } },
+      { status: 502 }
+    );
+  }
+
+  const responseHeaders = new Headers();
+  const upstreamContentType = upstream.headers.get("content-type");
+  if (upstreamContentType) responseHeaders.set("content-type", upstreamContentType);
+  for (const cookie of upstream.headers.getSetCookie()) responseHeaders.append("set-cookie", cookie);
+
+  // Always clear the session cookies on logout, even if the access token had already expired.
+  if (joined === "auth/logout") {
+    for (const name of AUTH_COOKIES) {
+      responseHeaders.append("set-cookie", `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`);
+    }
+    if (upstream.status === 401) {
+      return NextResponse.json({ ok: true }, { status: 200, headers: responseHeaders });
+    }
+  }
+
+  // Tokens stay in HttpOnly cookies: strip them from login/refresh JSON before it reaches the page.
+  if ((joined === "auth/login" || joined === "auth/refresh") && upstream.ok) {
+    const body = (await upstream.json()) as Record<string, unknown>;
+    delete body.access;
+    delete body.refresh;
+    return NextResponse.json(body, { status: upstream.status, headers: responseHeaders });
+  }
+
+  return new NextResponse(upstream.status === 204 ? null : upstream.body, {
+    status: upstream.status,
+    headers: responseHeaders,
+  });
+}
+
+export const GET = proxyToDjango;
+export const POST = proxyToDjango;
+export const PUT = proxyToDjango;
+export const PATCH = proxyToDjango;
+export const DELETE = proxyToDjango;
