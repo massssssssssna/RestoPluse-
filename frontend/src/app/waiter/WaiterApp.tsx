@@ -1,0 +1,429 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Bell,
+  CheckCircle2,
+  ChefHat,
+  ClipboardList,
+  Hand,
+  LayoutGrid,
+  LogOut,
+  ReceiptText,
+  Send,
+  ShoppingBag,
+  Tablet,
+  Users,
+} from "lucide-react";
+import { LogoMark } from "@/components/brand/Logo";
+import { cartTotal, MenuPad, Plate, useCart } from "@/components/pos/MenuPad";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Segmented } from "@/components/ui/Segmented";
+import { cn } from "@/lib/cn";
+import { formatElapsedMMSS, formatPKR } from "@/lib/format";
+import { useNow } from "@/lib/hooks";
+import { demo, useDemo } from "@/lib/data";
+import { signOutEverywhere, useSession } from "@/lib/useSession";
+import type { DiningTableDTO, OrderSnapshotDTO } from "@/lib/types/domain";
+
+
+const TABLE_STYLE: Record<DiningTableDTO["status"], { label: string; tone: BadgeTone; ring: string; fill: string }> = {
+  AVAILABLE: { label: "Available", tone: "neutral", ring: "border-hairline", fill: "bg-surface" },
+  OCCUPIED: { label: "Occupied", tone: "blue", ring: "border-[#A9B7C6]", fill: "bg-[#F3F5F7]" },
+  PREPARING: { label: "Preparing", tone: "amber", ring: "border-[#D8BA7E]", fill: "bg-[#FFFCF2]" },
+  READY_TO_SERVE: { label: "Ready to serve", tone: "green", ring: "border-[#9DB8A3]", fill: "bg-[#F2F5F0]" },
+  BILLING: { label: "Billing", tone: "accent", ring: "border-[#D9B6A3]", fill: "bg-[#FFF8F3]" },
+};
+
+const ORDER_TONE: Record<string, BadgeTone> = { PENDING: "blue", PREPARING: "amber", READY: "green", PAID: "neutral", REFUNDED: "red", PARTIALLY_REFUNDED: "amber" };
+
+export function WaiterApp() {
+  const s = useDemo();
+  const me = useSession();
+  const ME = { name: me?.name ?? "", email: me?.email ?? "", role: "WAITER" as const };
+  const now = useNow(1000);
+  const [tab, setTab] = useState<"floor" | "mine">("floor");
+  const [floorPick, setFloor] = useState<string | null>(null);
+  const floor = floorPick ?? s.floors[0]?.id ?? "";
+  const [table, setTable] = useState<string | null>(null);
+  const [padOpen, setPadOpen] = useState(false);
+  const [type, setType] = useState<"DINE_IN" | "TAKEAWAY">("DINE_IN");
+  const [toasts, setToasts] = useState<{ id: string; text: string; sub: string }[]>([]);
+  const cart = useCart();
+  const [sending, setSending] = useState(false);
+  const prevStatus = useRef<Map<string, string> | null>(null);
+
+  const tb = s.tables.find((t) => t.id === table) ?? null;
+  const floorTables = s.tables.filter((t) => t.floor_id === floor);
+  const openReq = s.requests.filter((r) => !r.resolved);
+  const tableOrders = (t: DiningTableDTO) =>
+    s.orders.filter((o) => o.table_name_snapshot === t.name && ["PENDING", "PREPARING", "READY"].includes(o.status));
+  const readyCount = s.orders.filter((o) => o.status === "READY").length;
+  const mine = useMemo(() => [...s.orders].filter((o) => o.actor_email_snapshot === ME.email).sort((a, b) => b.created_at.localeCompare(a.created_at)), [s.orders, ME.email]);
+
+  // Live READY alerts (WebSocket toast in the Django build)
+  useEffect(() => {
+    const m = new Map(s.orders.map((o) => [o.id, o.status]));
+    if (prevStatus.current) {
+      s.orders.forEach((o) => {
+        if (o.status === "READY" && prevStatus.current!.get(o.id) && prevStatus.current!.get(o.id) !== "READY") {
+          const id = `${o.id}-${Date.now()}`;
+           
+          setToasts((t) => [...t, { id, text: `#${o.order_number} is ready`, sub: o.table_name_snapshot ? `${o.floor_name_snapshot} · ${o.table_name_snapshot}` : "Takeaway counter" }]);
+          window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
+          try {
+            navigator.vibrate?.(120);
+          } catch {}
+        }
+      });
+    }
+    prevStatus.current = m;
+  }, [s.orders]);
+
+  async function send() {
+    if (sending) return;
+    setSending(true);
+    const o = await demo.createOrder({
+      lines: cart.lines,
+      actor: ME,
+      source: "WAITER",
+      orderType: type,
+      tableId: type === "DINE_IN" ? table : null,
+    });
+    setSending(false);
+    if (o) {
+      cart.clear();
+      setPadOpen(false);
+      const id = `sent-${o.id}`;
+      setToasts((t) => [...t, { id, text: `#${o.order_number} sent to kitchen`, sub: `${o.items.reduce((a, i) => a + i.qty, 0)} items · ${o.table_name_snapshot ?? "Takeaway"}` }]);
+      window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3500);
+    }
+  }
+
+  const total = cartTotal(cart.lines, s.menu);
+  const count = cart.lines.reduce((a, l) => a + l.qty, 0);
+
+  /* ---------------- Order pad ---------------- */
+  const pad = (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center gap-3 border-b border-hairline bg-surface px-4 py-3">
+        <button onClick={() => setPadOpen(false)} className="flex size-10 items-center justify-center rounded-md border border-hairline text-ink-secondary md:hidden" aria-label="Back">
+          <ArrowLeft size={18} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-[17px] font-semibold">{type === "TAKEAWAY" ? "Takeaway order" : tb ? `${tb.name} · ${tb.seats} seats` : "New order"}</p>
+          <p className="text-[12px] text-ink-muted">{type === "TAKEAWAY" ? "Packed at the counter" : tb?.floor_name}</p>
+        </div>
+        <Segmented
+          size="md"
+          value={type}
+          onChange={setType}
+          options={[
+            { value: "DINE_IN", label: "Dine-in" },
+            { value: "TAKEAWAY", label: <span className="inline-flex items-center gap-1"><ShoppingBag size={14} />Takeaway</span> },
+          ]}
+        />
+      </div>
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4">
+        <MenuPad menu={s.menu} categories={s.categories} qty={cart.qty} add={cart.add} columns="grid-cols-1 lg:grid-cols-2" />
+        {cart.lines.length > 0 && (
+          <div className="mt-5 rounded-lg border border-hairline bg-surface">
+            <p className="tabular-nums-mono border-b border-hairline px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Kitchen notes</p>
+            {cart.lines.map((l) => {
+              const m = s.menu.find((x) => x.id === l.menu_item_id)!;
+              return (
+                <div key={l.menu_item_id} className="flex items-center gap-3 border-b border-hairline px-4 py-2.5 last:border-0">
+                  <span className="tabular-nums-mono w-8 text-[14px] font-bold">{l.qty}×</span>
+                  <span className="w-40 truncate text-[13.5px]">{m.name}</span>
+                  <input
+                    value={l.notes ?? ""}
+                    onChange={(e) => cart.note(l.menu_item_id, e.target.value)}
+                    placeholder="Less spicy, no onions…"
+                    className="h-10 flex-1 rounded-md border border-hairline bg-canvas px-3 text-[13px] outline-none focus:border-ink"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="border-t border-hairline bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <button
+          disabled={sending || !count || (type === "DINE_IN" && !table)}
+          onClick={send}
+          className="flex h-14 w-full items-center justify-between rounded-lg bg-accent px-5 text-white transition-colors hover:bg-accent-hover disabled:bg-hairline-strong"
+        >
+          <span className="flex items-center gap-2.5 text-[15px] font-semibold">
+            <Send size={18} /> Send to kitchen
+            {count > 0 && <span className="tabular-nums-mono rounded bg-white/20 px-1.5 text-[13px]">{count}</span>}
+          </span>
+          <span className="tabular-nums-mono text-[15px] font-semibold">{formatPKR(total)}</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  /* ---------------- Floor view ---------------- */
+  const floorView = (
+    <div className="space-y-4">
+      {openReq.length > 0 && (
+        <div className="space-y-2">
+          {openReq.map((r) => (
+            <div key={r.id} className="flex animate-rise items-center gap-3 rounded-lg border border-[#D9B6A3] bg-[#FFF8F3] px-4 py-3">
+              <span className="flex size-9 items-center justify-center rounded-full bg-accent text-white">
+                {r.kind === "CALL_WAITER" ? <Hand size={17} /> : <ReceiptText size={17} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-semibold text-ink">{r.table_name} {r.kind === "CALL_WAITER" ? "is calling a waiter" : "asked for the bill"}</p>
+                <p className="text-[12px] text-ink-muted">{r.floor_name} · {now ? formatElapsedMMSS((now - new Date(r.created_at).getTime()) / 1000) : "--:--"} ago</p>
+              </div>
+              <Button size="lg" variant="secondary" onClick={() => demo.resolveRequest(r.id)}>
+                <CheckCircle2 size={16} /> On it
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented size="lg" value={floor} onChange={setFloor} options={s.floors.map((f) => ({ value: f.id, label: f.name }))} />
+        <div className="hidden flex-wrap gap-3 text-[12px] text-ink-muted sm:flex">
+          {(["AVAILABLE", "OCCUPIED", "PREPARING", "READY_TO_SERVE", "BILLING"] as const).map((k) => (
+            <span key={k} className="flex items-center gap-1.5">
+              <span className={cn("size-2.5 rounded-sm border", TABLE_STYLE[k].ring, TABLE_STYLE[k].fill)} />
+              {TABLE_STYLE[k].label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {floorTables.map((t) => {
+          const st = TABLE_STYLE[t.status];
+          const orders = tableOrders(t);
+          const first = orders[orders.length - 1];
+          const selected = table === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => {
+                setTable(t.id);
+                setType("DINE_IN");
+              }}
+              className={cn(
+                "relative flex min-h-[128px] flex-col rounded-xl border-2 p-3.5 text-left transition-all",
+                st.ring,
+                st.fill,
+                selected && "ring-2 ring-ink ring-offset-2 ring-offset-canvas"
+              )}
+            >
+              <div className="flex items-start justify-between">
+                <span className="font-display text-2xl font-bold tracking-[-0.02em]">{t.name.replace("T-", "")}</span>
+                <span className="flex items-center gap-1 text-[12px] text-ink-muted"><Users size={13} />{t.seats}</span>
+              </div>
+              <div className="mt-auto space-y-1.5">
+                <Badge tone={st.tone} dot>{st.label}</Badge>
+                {first && now && (
+                  <p className="tabular-nums-mono text-[11.5px] text-ink-muted">
+                    {orders.length} order{orders.length > 1 ? "s" : ""} · {formatElapsedMMSS((now - new Date(first.created_at).getTime()) / 1000)}
+                    {first.source === "TABLE_KIOSK" && <Tablet size={11} className="ml-1 inline" />}
+                  </p>
+                )}
+              </div>
+              {t.status === "READY_TO_SERVE" && <span className="absolute -top-1.5 -right-1.5 size-3.5 animate-pulse-dot rounded-full border-2 border-canvas bg-status-green" />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  /* ---------------- Table detail (tablet right pane) ---------------- */
+  const tableDetail = tb && (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-hairline px-5 py-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="font-display text-2xl font-bold">{tb.name}</p>
+            <p className="text-[13px] text-ink-muted">{tb.floor_name} · {tb.seats} seats</p>
+          </div>
+          <Badge tone={TABLE_STYLE[tb.status].tone} dot>{TABLE_STYLE[tb.status].label}</Badge>
+        </div>
+      </div>
+      <div className="flex-1 space-y-3 overflow-y-auto p-5">
+        {tableOrders(tb).length === 0 && <p className="text-[13.5px] text-ink-muted">No open orders. Take the first order for this table.</p>}
+        {tableOrders(tb).map((o) => (
+          <OrderCard key={o.id} o={o} now={now} />
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2 border-t border-hairline p-4">
+        <Button size="xl" variant="secondary" disabled={!tableOrders(tb).length} onClick={() => demo.tableRequest(tb.id, "REQUEST_BILL")}>
+          <ReceiptText size={18} /> Bill
+        </Button>
+        <Button size="xl" variant="primary" onClick={() => setPadOpen(true)}>
+          <ClipboardList size={18} /> Take order
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-[100svh] flex-col bg-canvas">
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-hairline bg-surface px-4">
+        <LogoMark size={26} />
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-[14.5px] font-semibold">{ME.name}</p>
+          <p className="truncate text-[12px] text-ink-muted">Waiter{me?.tenant_name ? ` · ${me.tenant_name}` : ""}</p>
+        </div>
+        <Segmented
+          size="md"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "floor", label: <span className="inline-flex items-center gap-1.5"><LayoutGrid size={15} /><span className="hidden sm:inline">Floor</span></span> },
+            { value: "mine", label: <span className="inline-flex items-center gap-1.5"><ClipboardList size={15} /><span className="hidden sm:inline">My orders</span></span> },
+          ]}
+        />
+        <span className="relative flex size-11 items-center justify-center rounded-md border border-hairline bg-surface text-ink-secondary">
+          <Bell size={18} />
+          {readyCount + openReq.length > 0 && (
+            <span className="tabular-nums-mono absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">{readyCount + openReq.length}</span>
+          )}
+        </span>
+        <button
+          onClick={() => {
+            void signOutEverywhere();
+          }}
+          className="flex size-11 items-center justify-center rounded-md text-ink-muted hover:text-ink"
+          aria-label="Sign out"
+        >
+          <LogOut size={18} />
+        </button>
+      </header>
+
+      {tab === "floor" ? (
+        <div className="flex min-h-0 flex-1">
+          <div className={cn("scrollbar-thin min-w-0 flex-1 overflow-y-auto p-4 sm:p-5", padOpen && "hidden md:block")}>
+            {floorView}
+            <button
+              onClick={() => {
+                setTable(null);
+                setType("TAKEAWAY");
+                setPadOpen(true);
+              }}
+              className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-hairline-strong text-[14px] font-medium text-ink-secondary hover:border-ink hover:text-ink"
+            >
+              <ShoppingBag size={18} /> New takeaway order
+            </button>
+          </div>
+          {/* Right pane: tablet; full-screen on phone when pad is open */}
+          <aside
+            className={cn(
+              "min-h-0 border-l border-hairline bg-canvas",
+              padOpen ? "flex w-full flex-col md:w-[min(560px,55%)]" : "hidden md:flex md:w-[360px] md:flex-col"
+            )}
+          >
+            {padOpen ? pad : tableDetail ?? (
+              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-ink-muted">
+                <LayoutGrid size={32} strokeWidth={1.4} />
+                <p className="mt-3 text-[14px] text-ink">Pick a table</p>
+                <p className="mt-1 text-[12.5px]">Tap any table to see its orders or start a new one.</p>
+              </div>
+            )}
+          </aside>
+          {/* Phone: selected table bottom sheet */}
+          {tb && !padOpen && (
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface p-3 shadow-[0_-10px_30px_-20px_rgba(0,0,0,0.3)] md:hidden">
+              <div className="mb-2 flex items-center justify-between px-1">
+                <p className="font-display text-lg font-bold">{tb.name} <span className="text-[13px] font-normal text-ink-muted">· {tableOrders(tb).length} open</span></p>
+                <Badge tone={TABLE_STYLE[tb.status].tone} dot>{TABLE_STYLE[tb.status].label}</Badge>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="xl" variant="secondary" disabled={!tableOrders(tb).length} onClick={() => demo.tableRequest(tb.id, "REQUEST_BILL")}>
+                  <ReceiptText size={18} /> Bill
+                </Button>
+                <Button size="xl" variant="primary" onClick={() => setPadOpen(true)}>
+                  <ClipboardList size={18} /> Order
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="scrollbar-thin flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="mx-auto max-w-3xl space-y-3">
+            <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline">
+              {[
+                ["Orders today", mine.filter((o) => now && now - new Date(o.created_at).getTime() < 86_400_000).length],
+                ["Open now", mine.filter((o) => ["PENDING", "PREPARING", "READY"].includes(o.status)).length],
+                ["Ready to serve", mine.filter((o) => o.status === "READY").length],
+              ].map(([l, v]) => (
+                <div key={l as string} className="bg-surface p-4">
+                  <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">{l}</p>
+                  <p className="tabular-nums-mono mt-1 text-2xl font-semibold">{v}</p>
+                </div>
+              ))}
+            </div>
+            {mine.map((o) => (
+              <OrderCard key={o.id} o={o} now={now} showSubtotal />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Toasts */}
+      <div className="pointer-events-none fixed top-20 right-4 left-4 z-50 flex flex-col items-end gap-2 sm:left-auto">
+        {toasts.map((t) => (
+          <div key={t.id} className="pointer-events-auto flex w-full max-w-sm animate-[toast-in_0.3s_ease-out] items-center gap-3 rounded-lg bg-ink px-4 py-3 text-white shadow-[0_20px_40px_-20px_rgba(0,0,0,0.6)]">
+            <span className="flex size-9 items-center justify-center rounded-full bg-status-green"><ChefHat size={17} /></span>
+            <div>
+              <p className="text-[14px] font-semibold">{t.text}</p>
+              <p className="text-[12px] text-white/60">{t.sub}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function OrderCard({ o, now, showSubtotal }: { o: OrderSnapshotDTO; now: number | null; showSubtotal?: boolean }) {
+  const steps = ["PENDING", "PREPARING", "READY"] as const;
+  const idx = steps.indexOf(o.status as (typeof steps)[number]);
+  return (
+    <div className="rounded-lg border border-hairline bg-surface p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="tabular-nums-mono font-semibold">#{o.order_number}</span>
+        <Badge tone={ORDER_TONE[o.status] ?? "neutral"}>{o.status.replace("_", " ").toLowerCase()}</Badge>
+        {o.source === "TABLE_KIOSK" && <Badge tone="blue"><Tablet size={11} /> Table iPad</Badge>}
+        <span className="tabular-nums-mono ml-auto text-[12px] text-ink-muted">
+          {o.table_name_snapshot ?? "Takeaway"} · {now ? formatElapsedMMSS((now - new Date(o.created_at).getTime()) / 1000) : "--:--"}
+        </span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+        {o.items.map((it) => (
+          <span key={it.id} className="flex items-center gap-2 text-[13px]">
+            <Plate tone="#9A4A2C" size={14} />
+            <span className="tabular-nums-mono font-semibold">{it.qty}×</span> {it.item_name_snapshot}
+            {it.notes && <span className="text-[11.5px] text-status-amber">({it.notes})</span>}
+          </span>
+        ))}
+      </div>
+      {idx >= 0 && (
+        <div className="mt-3.5 grid grid-cols-3 gap-1.5">
+          {["Received", "Cooking", "Ready"].map((l, i) => (
+            <div key={l}>
+              <div className={cn("h-1.5 rounded-full", i <= idx ? (idx === 2 ? "bg-status-green" : "bg-accent") : "bg-surface-subtle")} />
+              <p className={cn("mt-1 text-[11px]", i <= idx ? "text-ink" : "text-ink-muted")}>{l}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {showSubtotal && (
+        <p className="mt-2 text-right text-[12.5px] text-ink-muted">
+          Subtotal <span className="tabular-nums-mono text-ink">{formatPKR(o.gross_total_pkr ?? 0)}</span>
+        </p>
+      )}
+    </div>
+  );
+}
