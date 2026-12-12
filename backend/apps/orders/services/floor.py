@@ -2,8 +2,9 @@
 
 Rules
 - Every open order has at most one server (a waiter). A waiter's own orders are theirs from the start.
-- A kiosk order goes to the waiter assigned to that table (section). With no section owner it waits in
-  the Unclaimed list, and the first waiter to tap "I'll take it" wins.
+- Every waiter can serve every table. A kiosk order goes to the on-shift waiter with the fewest open
+  orders (apps.dining.shifts). With nobody on shift it waits in the Unclaimed list, and the first
+  waiter to tap "I'll take it" wins.
 - Claims are a single conditional UPDATE (`... WHERE server_id IS NULL`), so two waiters tapping at the
   same moment can never both win; the loser gets 409 with the winner's name.
 - Only the server (or a manager) can mark served, move the order or hand it to someone else.
@@ -15,6 +16,7 @@ from apps.audit.services import record_event
 from apps.core.exceptions import BusinessRuleError, Conflict
 from apps.core.utils import now
 from apps.dining.models import DiningTable, TableRequest
+from apps.dining.shifts import is_on_shift, least_busy_waiter
 from apps.realtime.publish import publish_order, publish_table_request
 
 from ..models import Order
@@ -41,22 +43,22 @@ def _require_owner_or_manager(user, order):
     raise Conflict(f"{order.order_number} is being served by {who}.", code="NOT_YOUR_ORDER")
 
 
-def _waiter(user, waiter_id):
+def _waiter(user, waiter_id, on_shift=True):
     waiter = User.objects.filter(pk=waiter_id, tenant_id=user.tenant_id, role="WAITER", is_active=True).first()
     if waiter is None:
         raise BusinessRuleError("Pick an active waiter of this restaurant.")
+    if on_shift and not is_on_shift(waiter):
+        raise BusinessRuleError(f"{waiter.name} is not on shift.")
     return waiter
 
 
 def default_server_for(user, table):
-    """Server for a new order: the waiter who took it, else the table's section owner, else nobody."""
+    """Server for a new order: the waiter who took it, else the least busy waiter on shift, else nobody."""
     if user.role == "WAITER":
         return user
-    if table is not None and table.assigned_waiter_id:
-        waiter = table.assigned_waiter
-        if waiter and waiter.is_active and waiter.role == "WAITER":
-            return waiter
-    return None
+    if table is None:
+        return None
+    return least_busy_waiter(user.tenant_id)
 
 
 def claim(user, order_id):
@@ -155,7 +157,7 @@ def move_table(user, order_id, table_id):
 @transaction.atomic
 def handover(user, to_waiter_id, from_waiter_id=None):
     """End of shift: move every open order and claimed call of one waiter to another."""
-    source = user if user.role == "WAITER" else _waiter(user, from_waiter_id)
+    source = user if user.role == "WAITER" else _waiter(user, from_waiter_id, on_shift=False)
     target = _waiter(user, to_waiter_id)
     if target.id == source.id:
         raise BusinessRuleError("Pick a different waiter to hand over to.")
@@ -170,7 +172,6 @@ def handover(user, to_waiter_id, from_waiter_id=None):
     for req in requests:
         req.claimed_by, req.claimed_by_name, req.claimed_at = target, target.name, at
         req.save(update_fields=["claimed_by", "claimed_by_name", "claimed_at"])
-    DiningTable.objects.filter(tenant_id=user.tenant_id, assigned_waiter=source).update(assigned_waiter=target)
     record_event(user, "WAITER_HANDOVER", f"{source.name} -> {target.name} · {len(orders)} orders, {len(requests)} calls")
 
     def push():

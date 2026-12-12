@@ -72,18 +72,15 @@ def archive_floor(manager, floor):
 def open_table_request(user, kind, table=None):
     """A table kiosk raises it for its own table; a waiter can raise a bill request for any table.
     A double tap returns the call that is already open (a partial unique index makes this race-safe).
-    The table's section waiter gets it pre-claimed so everyone knows who is going."""
+    Guest calls reach every waiter on shift; the first to tap "On my way" takes it."""
     from django.db import IntegrityError
 
     table = table or user.table
     existing = TableRequest.objects.filter(table=table, kind=kind, resolved=False).first()
     if existing:
         return existing
-    owner = table.assigned_waiter if table.assigned_waiter_id else None
-    if owner is not None and not (owner.is_active and owner.role == "WAITER"):
-        owner = None
-    if user.role == "WAITER":
-        owner = user
+    # A waiter's own call is theirs; a guest's call goes to every waiter on shift (first "On my way" wins).
+    owner = user if user.role == "WAITER" else None
     try:
         with transaction.atomic():
             req = TableRequest.objects.create(
