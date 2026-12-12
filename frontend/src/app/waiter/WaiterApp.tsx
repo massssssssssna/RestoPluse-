@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRightLeft,
+  Clock3,
+  Power,
   Bell,
   CheckCircle2,
   ChefHat,
@@ -32,6 +34,7 @@ import { demo, useDemo } from "@/lib/data";
 import { signOutEverywhere, useSession } from "@/lib/useSession";
 import type { DiningTableDTO, OrderSnapshotDTO } from "@/lib/types/domain";
 import type { TableRequest } from "@/lib/mock/seed";
+import { shiftStartedAt, waiterRoster } from "@/lib/shifts";
 
 const OPEN = ["PENDING", "PREPARING", "READY"];
 
@@ -63,7 +66,22 @@ export function WaiterApp() {
   const prevStatus = useRef<Map<string, string> | null>(null);
   const [handoverOpen, setHandoverOpen] = useState(false);
   const myId = me?.id ?? "";
-  const colleagues = (s.waiters ?? s.staff.filter((u) => u.role === "WAITER" && u.is_active)).filter((w) => w.id !== myId);
+  const roster = waiterRoster(s);
+  const colleagues = roster.filter((w) => w.id !== myId && w.startedAt !== null);
+  // Floor shift: every waiter serves every table, but only while on shift.
+  const startedAt = shiftStartedAt(s, myId, true);
+  const onShift = startedAt !== null;
+  const [peek, setPeek] = useState(false);
+  const [shiftMenu, setShiftMenu] = useState(false);
+  const [shiftBusy, setShiftBusy] = useState(false);
+  async function toggleShift() {
+    if (shiftBusy) return;
+    setShiftBusy(true);
+    setShiftMenu(false);
+    await (onShift ? demo.endShift() : demo.startShift());
+    setShiftBusy(false);
+    setPeek(false);
+  }
 
   const tb = s.tables.find((t) => t.id === table) ?? null;
   const floorTables = s.tables.filter((t) => t.floor_id === floor);
@@ -285,6 +303,33 @@ export function WaiterApp() {
           <p className="truncate text-[14.5px] font-semibold">{ME.name}</p>
           <p className="truncate text-[12px] text-ink-muted">Waiter{me?.tenant_name ? ` · ${me.tenant_name}` : ""}</p>
         </div>
+        <div className="relative">
+          {onShift ? (
+            <button
+              onClick={() => setShiftMenu((v) => !v)}
+              className="flex h-11 items-center gap-2 rounded-md border border-[#C3D2C5] bg-[#EDF1EB] px-3 text-[13px] font-medium text-status-green"
+              aria-expanded={shiftMenu}
+              aria-haspopup="menu"
+            >
+              <span className="relative flex size-2"><span className="absolute inset-0 animate-ping rounded-full bg-status-green/50" /><span className="relative size-2 rounded-full bg-status-green" /></span>
+              On shift
+              {startedAt && now ? <span className="tabular-nums-mono hidden text-[12px] text-status-green/80 sm:inline">{shiftLength(now - new Date(startedAt).getTime())}</span> : null}
+            </button>
+          ) : (
+            <Button size="lg" variant="primary" disabled={shiftBusy} onClick={toggleShift} className="h-11">
+              <Power size={16} /> Start shift
+            </Button>
+          )}
+          {shiftMenu && onShift && (
+            <div role="menu" className="absolute right-0 top-12 z-40 w-72 rounded-lg border border-hairline bg-surface p-3 shadow-[0_20px_40px_-24px_rgba(0,0,0,0.45)]">
+              <p className="text-[13.5px] font-semibold">End your shift?</p>
+              <p className="mt-1 text-[12px] text-ink-muted">Orders you haven&apos;t served yet and calls you took go back to the floor for the waiters still on shift.</p>
+              <Button size="lg" variant="secondary" role="menuitem" disabled={shiftBusy} onClick={toggleShift} className="mt-3 w-full">
+                <Power size={16} /> End shift
+              </Button>
+            </div>
+          )}
+        </div>
         <Segmented
           size="md"
           value={tab}
@@ -305,8 +350,8 @@ export function WaiterApp() {
           </button>
           {handoverOpen && (
             <div role="menu" className="absolute right-0 top-12 z-40 w-64 rounded-lg border border-hairline bg-surface p-2 shadow-[0_20px_40px_-24px_rgba(0,0,0,0.45)]">
-              <p className="px-2 pb-2 text-[12px] text-ink-muted">End of shift? Give your tables, open orders and calls to:</p>
-              {colleagues.length === 0 && <p className="px-2 pb-2 text-[13px]">No other waiter is on.</p>}
+              <p className="px-2 pb-2 text-[12px] text-ink-muted">Going on a break? Give your open orders and calls to a waiter on shift:</p>
+              {colleagues.length === 0 && <p className="px-2 pb-2 text-[13px]">No other waiter is on shift.</p>}
               {colleagues.map((w) => (
                 <button
                   key={w.id}
@@ -344,8 +389,17 @@ export function WaiterApp() {
         </button>
       </header>
       <ConnectionBanner />
+      {!onShift && peek && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-[#D9B6A3] bg-[#FFF8F3] px-4 py-2.5 text-[13px]">
+          <Clock3 size={16} className="text-accent" aria-hidden />
+          <span className="flex-1 text-ink-secondary">You&apos;re off shift. You can look around, but start your shift to take orders and answer tables.</span>
+          <Button size="md" variant="primary" disabled={shiftBusy} onClick={toggleShift}>Start shift</Button>
+        </div>
+      )}
 
-      {tab === "floor" ? (
+      {!onShift && !peek ? (
+        <ShiftGate busy={shiftBusy} onStart={toggleShift} onPeek={() => setPeek(true)} roster={roster} now={now} name={ME.name} />
+      ) : tab === "floor" ? (
         <div className="flex min-h-0 flex-1">
           <div className={cn("scrollbar-thin min-w-0 flex-1 overflow-y-auto p-4 sm:p-5", padOpen && "hidden md:block")}>
             {floorView}
@@ -437,6 +491,60 @@ export function WaiterApp() {
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function shiftLength(ms: number) {
+  const m = Math.max(0, Math.floor(ms / 60_000));
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+
+/** Shown after sign-in while off shift: one big Start shift, and who is already on the floor. */
+function ShiftGate({
+  busy,
+  onStart,
+  onPeek,
+  roster,
+  now,
+  name,
+}: {
+  busy: boolean;
+  onStart: () => void;
+  onPeek: () => void;
+  roster: { id: string; name: string; startedAt: string | null }[];
+  now: number | null;
+  name: string;
+}) {
+  const on = roster.filter((w) => w.startedAt !== null);
+  return (
+    <div className="flex flex-1 items-center justify-center overflow-y-auto p-5">
+      <div className="w-full max-w-md animate-rise rounded-xl border border-hairline bg-surface p-6">
+        <span className="flex size-11 items-center justify-center rounded-full bg-accent-soft text-accent"><Clock3 size={20} strokeWidth={1.75} /></span>
+        <h1 className="mt-4 font-display text-[24px] font-semibold tracking-[-0.01em]">Ready to start, {name.split(" ")[0] || "there"}?</h1>
+        <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-secondary">
+          Start your shift to take orders and answer tables. Every waiter on shift can serve every table; new iPad orders go to whoever is least busy.
+        </p>
+        <Button size="xl" variant="primary" disabled={busy} onClick={onStart} className="mt-5 w-full">
+          <Power size={18} /> Start shift
+        </Button>
+        <button onClick={onPeek} className="mt-2 h-11 w-full rounded-md text-[13px] text-ink-muted hover:text-ink">Just look around</button>
+        <div className="mt-4 border-t border-hairline pt-4">
+          <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">On the floor now</p>
+          {on.length === 0 ? (
+            <p className="mt-2 text-[13px] text-ink-muted">Nobody yet. Guests&apos; orders wait in Unclaimed until someone starts.</p>
+          ) : (
+            <ul className="mt-2 space-y-1.5">
+              {on.map((w) => (
+                <li key={w.id} className="flex items-center justify-between text-[13.5px]">
+                  <span className="flex items-center gap-2"><span className="size-2 rounded-full bg-status-green" />{w.name}</span>
+                  {w.startedAt && now ? <span className="tabular-nums-mono text-[12px] text-ink-muted">{shiftLength(now - new Date(w.startedAt).getTime())}</span> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   );
