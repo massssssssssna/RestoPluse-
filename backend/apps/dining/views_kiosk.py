@@ -11,6 +11,7 @@ from apps.menu.models import MenuItem
 from apps.menu.serializers import MenuItemPublicSerializer
 from apps.orders.models import Order
 from apps.orders.serializers import OrderSerializer
+from apps.orders.services.eta import estimates_for
 
 KioskOnly = roles(TABLE_CUSTOMER)
 
@@ -50,8 +51,9 @@ class KioskMenuView(APIView):
 
 
 class KioskOrdersView(APIView):
-    """GET /api/v1/table/orders — this table's open orders (live tracker), plus any paid in the last
-    15 minutes so the tablet can say thank you and reset even if it missed the socket event."""
+    """GET /api/v1/table/orders — this table's open orders (live tracker) with a time estimate each,
+    plus any paid in the last 15 minutes so the tablet can say thank you and reset even if it missed
+    the socket event."""
 
     permission_classes = [KioskOnly]
 
@@ -60,6 +62,11 @@ class KioskOrdersView(APIView):
         orders = (
             Order.objects.filter(table=request.user.table)
             .filter(Q(status__in=["PENDING", "PREPARING", "READY"]) | Q(status="PAID", paid_at__gte=recent))
-            .prefetch_related("items").order_by("created_at")
+            .prefetch_related("items__menu_item").select_related("review_token").order_by("created_at")
         )
-        return Response(OrderSerializer(orders, many=True).data)
+        open_orders = [o for o in orders if o.status in ("PENDING", "PREPARING", "READY")]
+        etas = estimates_for(open_orders, request.user.tenant_id)
+        data = OrderSerializer(orders, many=True).data
+        for row in data:
+            row["eta"] = etas.get(str(row["id"]))
+        return Response(data)
