@@ -11,7 +11,17 @@ from .models import GuestReview, ReviewToken
 from .sentiment import analyse_review
 
 
+def served_by(order) -> str:
+    """Who the guest met: the waiter who served the food, else the table's waiter, else who rang it up."""
+    return order.served_by_name_snapshot or order.server_name_snapshot or order.actor_name_snapshot
+
+
 def issue_review_token(order):
+    """One token per order. Dine-in guests get it when the food is served (QR on the table iPad);
+    everyone else gets it on the paid receipt. A second call returns the same token."""
+    existing = ReviewToken.objects.filter(order=order).first()
+    if existing:
+        return existing
     return ReviewToken.objects.create(
         tenant_id=order.tenant_id, order=order, token=secrets.token_urlsafe(24),
         expires_at=now() + timedelta(days=settings.REVIEW_TOKEN_DAYS),
@@ -48,7 +58,7 @@ def submit_review(tok, data):
         analysis = analyse_review(tok.tenant.name, data["overall_rating"], data["comment"], data.get("aspects") or {}, dishes)
         review = GuestReview.objects.create(
             tenant_id=tok.tenant_id, order=order, order_number_snapshot=order.order_number,
-            served_by_snapshot=order.actor_name_snapshot,
+            served_by_snapshot=served_by(order),
             floor_table_snapshot=" · ".join(x for x in [order.floor_name_snapshot, order.table_name_snapshot] if x) or "Takeaway",
             overall_rating=data["overall_rating"], comment=data["comment"].strip(), aspects=data.get("aspects") or {},
             dish_ratings=dishes, sentiment=analysis["sentiment"], aspect_sentiments=analysis["aspect_sentiments"],
@@ -58,3 +68,9 @@ def submit_review(tok, data):
         locked.used_at = now()
         locked.save(update_fields=["used_at"])
     return review
+
+
+def published_reviews(tenant):
+    """Reviews the manager can see. A guest may write one on the table iPad as soon as the food
+    arrives, but it only counts once the bill is settled (cash or card)."""
+    return GuestReview.objects.filter(tenant=tenant, order__paid_at__isnull=False)

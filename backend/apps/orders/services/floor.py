@@ -125,6 +125,10 @@ def mark_served(user, order_id):
     if order.status in OPEN:
         fields += ["server", "server_name_snapshot", "claimed_at"]
     order.save(update_fields=fields)
+    if order.table_id and order.status in OPEN:
+        from apps.reviews.services import issue_review_token
+
+        issue_review_token(order)  # the table iPad shows the review QR right away
     transaction.on_commit(lambda: publish_order(order, "order.served"))
     return order
 
