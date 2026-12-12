@@ -5,15 +5,40 @@ PASSWORD = "demo1234"
 OWNER = ("Massna Ijaz", "owner@restopulse.pk")
 
 # name, city, business type, phone, manager, manager email, registered days ago, expires in days, status
+# Most restaurants joined ~5 months ago so every screen and graph has real history to show.
 TENANTS = [
-    ("Savory Grill", "Islamabad", "Desi & BBQ Restaurant", "+92 51 2873 440", "Ayesha Siddiqui", "ayesha@savorygrill.pk", 48, 42, "ACTIVE"),
-    ("Royal Karahi House", "Lahore", "Karahi & Handi", "+92 42 3571 2290", "Faisal Mehmood", "faisal@royalkarahi.pk", 86, 4, "ACTIVE"),
-    ("Chai Adda", "Gujrat", "Café & Fast Food", "+92 53 3525 118", "Hira Naveed", "hira@chaiadda.pk", 21, 69, "ACTIVE"),
-    ("Kohsar Café", "Murree", "Café & Grill", "+92 51 3410 776", "Zeeshan Abbasi", "zeeshan@kohsarcafe.pk", 55, 6, "ACTIVE"),
-    ("Lahori Tandoor", "Faisalabad", "Tandoor & Breakfast", "+92 41 8732 005", "Kamran Yousaf", "kamran@lahoritandoor.pk", 124, -3, "EXPIRED"),
-    ("Saffron Table", "Karachi", "Fine Dining", "+92 21 3587 9014", "Mariam Shaikh", "mariam@saffrontable.pk", 70, 20, "SUSPENDED"),
+    ("Savory Grill", "Islamabad", "Desi & BBQ Restaurant", "+92 51 2873 440", "Ayesha Siddiqui", "ayesha@savorygrill.pk", 160, 42, "ACTIVE"),
+    ("Royal Karahi House", "Lahore", "Karahi & Handi", "+92 42 3571 2290", "Faisal Mehmood", "faisal@royalkarahi.pk", 152, 4, "ACTIVE"),
+    ("Chai Adda", "Gujrat", "Café & Fast Food", "+92 53 3525 118", "Hira Naveed", "hira@chaiadda.pk", 138, 69, "ACTIVE"),
+    ("Kohsar Café", "Murree", "Café & Grill", "+92 51 3410 776", "Zeeshan Abbasi", "zeeshan@kohsarcafe.pk", 155, 6, "ACTIVE"),
+    ("Lahori Tandoor", "Faisalabad", "Tandoor & Breakfast", "+92 41 8732 005", "Kamran Yousaf", "kamran@lahoritandoor.pk", 150, -3, "EXPIRED"),
+    ("Saffron Table", "Karachi", "Fine Dining", "+92 21 3587 9014", "Mariam Shaikh", "mariam@saffrontable.pk", 120, 20, "SUSPENDED"),
     ("Charsi Tikka Point", "Rawalpindi", "BBQ & Tikka", "+92 51 5550 312", "Adeel Khan", "adeel@charsitikka.pk", 9, 81, "ACTIVE"),
 ]
+
+# Per restaurant (same order as TENANTS): floors [(name, seats per table)], menu categories it sells
+# (indexes into CATEGORIES), price factor vs Savory Grill, orders per weekday (low, high), weekend boost.
+PROFILES = [
+    {"floors": [("Ground Floor", [4, 4, 2, 6, 4, 2, 4, 8]), ("Family Hall", [6, 8, 6, 10, 4, 6]), ("Rooftop", [4, 2, 4, 6, 4])],
+     "categories": [0, 1, 2, 3, 4, 5], "price": 1.0, "daily": (16, 28), "weekend": 1.4},
+    {"floors": [("Main Hall", [4, 4, 6, 6, 8, 4, 4]), ("Family Section", [6, 8, 10, 6])],
+     "categories": [0, 1, 3, 4, 5], "price": 0.95, "daily": (14, 26), "weekend": 1.5},
+    {"floors": [("Café Floor", [2, 2, 4, 4, 2, 4, 2, 4])],
+     "categories": [2, 4, 5], "price": 0.8, "daily": (22, 38), "weekend": 1.3},
+    {"floors": [("Valley View", [4, 4, 2, 6, 4]), ("Fireplace Lounge", [2, 4, 4, 6])],
+     "categories": [1, 2, 3, 4, 5], "price": 1.1, "daily": (8, 18), "weekend": 1.9},
+    {"floors": [("Ground Floor", [4, 6, 4, 4, 8, 6])],
+     "categories": [0, 3, 5], "price": 0.85, "daily": (12, 24), "weekend": 1.4},
+    {"floors": [("Dining Room", [2, 4, 4, 6, 2, 8]), ("Private Room", [10, 12])],
+     "categories": [0, 1, 3, 4, 5], "price": 1.45, "daily": (7, 14), "weekend": 1.6},
+    {"floors": [("Ground Floor", [4, 4, 6, 4, 6])],
+     "categories": [1, 3, 5], "price": 0.9, "daily": (14, 24), "weekend": 1.5},
+]
+
+# Staff names for every restaurant except Savory Grill (which keeps the demo logins below).
+FIRST_NAMES = ["Ahmed", "Bilal", "Fahad", "Hassan", "Irfan", "Junaid", "Kashif", "Noman", "Owais", "Rizwan", "Saad", "Tahir",
+               "Umer", "Waleed", "Yasir", "Zubair", "Ayesha", "Fatima", "Hina", "Maryam", "Rabia", "Sadia", "Zainab", "Amna"]
+LAST_NAMES = ["Khan", "Butt", "Malik", "Chaudhry", "Qureshi", "Sheikh", "Awan", "Raza", "Iqbal", "Hussain", "Mirza", "Abbasi"]
 
 # Savory Grill staff: name, email, role, shift, active
 STAFF = [
@@ -69,7 +94,8 @@ MENU = [
     (5, "Sweet Lassi", "Churned yogurt, a touch of rose.", 290, 3, 38, ["Veg"], [("yogurt", 0.25, 1)], False),
 ]
 
-LOYALTY = [("03001234567", "Imran Qureshi", 420, 14), ("03215550011", "Nadia Hussain", 180, 6), ("03334447788", "Waqas Butt", 75, 3)]
+LOYALTY = [("03001234567", "Imran Qureshi", 420, 14), ("03215550011", "Nadia Hussain", 180, 6), ("03334447788", "Waqas Butt", 75, 3),
+           ("03017778899", "Sara Malik", 260, 9), ("03451239876", "Usama Riaz", 95, 4), ("03128884433", "Mehwish Anwar", 510, 17)]
 
 REFUND_NOTES = {
     "WRONG_ORDER": "Guest ordered white handi, kitchen sent chicken karahi instead.",
