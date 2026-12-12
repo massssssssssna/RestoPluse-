@@ -1,7 +1,7 @@
 """The demo seed builds every restaurant with history, keeps tenants apart and leaves stock consistent."""
 from io import StringIO
 
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db.models import Count, F
 from django.test import TestCase
 
@@ -25,6 +25,6 @@ class SeedTests(TestCase):
             # Orders never point at another restaurant's tables or staff.
             self.assertFalse(Order.objects.exclude(table__isnull=True).exclude(table__tenant=F("tenant")).exists())
         out = StringIO()
-        with self.assertRaises(Exception):
+        with self.assertRaises(CommandError):
             call_command("seed_demo", days=3, stdout=out)  # refuses to seed twice without --reset
 
