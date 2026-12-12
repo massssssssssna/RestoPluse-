@@ -142,6 +142,9 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
+# Websockets re-check the login this often and close when it ended.
+WS_REVALIDATE_SECONDS = env.float("WS_REVALIDATE_SECONDS", default=60)
+
 REDIS_URL = env("REDIS_URL")
 if REDIS_URL:
     CHANNEL_LAYERS = {

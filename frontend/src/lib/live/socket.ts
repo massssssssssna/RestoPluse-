@@ -22,6 +22,17 @@ function wsBase() {
   }
 }
 
+async function refreshSession(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/backend/auth/refresh", { method: "POST", credentials: "same-origin" });
+    if (res.ok) return true;
+    window.location.assign("/login?reason=session_expired"); // eslint-disable-line @next/next/no-location-assign-relative-destination
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function openSocket(
   path: string,
   onEvent: (e: SocketEvent) => void,
@@ -54,6 +65,15 @@ export function openSocket(
       onStatus("offline");
       if (closed || e.code === 4403) return; // 4403 = wrong role/tenant: retrying won't help
       attempt += 1;
+      if (e.code === 4401) {
+        // Login expired or was revoked: refresh the cookie once, then reconnect. A dead session
+        // makes the refresh fail and the API client sends the user to /login.
+        if (attempt > 3) return;
+        void refreshSession().then((ok) => {
+          if (ok && !closed) retryTimer = window.setTimeout(connect, 200);
+        });
+        return;
+      }
       retryTimer = window.setTimeout(connect, Math.min(15_000, 800 * 2 ** attempt));
     };
   };

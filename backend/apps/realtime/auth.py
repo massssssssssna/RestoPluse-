@@ -1,11 +1,29 @@
-"""Websocket JWT auth: reads ?token=<access> or the HttpOnly rp_access cookie on the handshake."""
+"""Websocket security: origin allow-list + JWT from the HttpOnly rp_access cookie.
+
+Browsers attach cookies to websocket handshakes from any site, so the Origin header must be one of
+our frontends (cross-site websocket hijacking). The token is read from the cookie only, never from the
+URL, so it can't leak into proxy or server logs.
+"""
 from http.cookies import SimpleCookie
-from urllib.parse import parse_qs
 
 from channels.db import database_sync_to_async
 from django.conf import settings
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import AccessToken
+
+
+def session_still_valid(user_id, token_version) -> bool:
+    """True while the account is active, the login was not signed out and the restaurant may trade."""
+    from apps.accounts.models import User
+    from apps.core.db import rls_bypass
+
+    with rls_bypass():
+        user = User.objects.select_related("tenant").filter(id=user_id, is_active=True).first()
+        if not user or user.token_version != token_version:
+            return False
+        if user.tenant and (user.tenant.status == "SUSPENDED" or not user.tenant.access_allowed()):
+            return False
+        return True
 
 
 @database_sync_to_async
@@ -16,14 +34,24 @@ def _load_user(raw):
     try:
         token = AccessToken(raw)
     except TokenError:
-        return None
+        return None, None
+    if not session_still_valid(token["user_id"], token.get("tv", 0)):
+        return None, None
     with rls_bypass():
-        user = User.objects.select_related("tenant").filter(id=token["user_id"], is_active=True).first()
-        if not user or user.token_version != token.get("tv", 0):
-            return None
-        if user.tenant and not user.tenant.access_allowed():
-            return None
-        return user
+        user = User.objects.select_related("tenant").get(id=token["user_id"])
+    return user, token
+
+
+def _origin_allowed(scope) -> bool:
+    from apps.core.csrf import trusted_origins
+
+    headers = dict(scope.get("headers", []))
+    origin = headers.get(b"origin", b"").decode().rstrip("/").lower()
+    if not origin:
+        return False
+    host = headers.get(b"host", b"").decode().lower()
+    same_host = origin.split("://", 1)[-1] == host
+    return same_host or origin in trusted_origins()
 
 
 class JWTWebSocketMiddleware:
@@ -31,11 +59,11 @@ class JWTWebSocketMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        raw = parse_qs(scope.get("query_string", b"").decode()).get("token", [None])[0]
-        if not raw:
+        scope["user"], scope["token"] = None, None
+        if _origin_allowed(scope):
             headers = dict(scope.get("headers", []))
             cookie = SimpleCookie(headers.get(b"cookie", b"").decode())
             morsel = cookie.get(settings.AUTH_COOKIE_ACCESS)
-            raw = morsel.value if morsel else None
-        scope["user"] = await _load_user(raw) if raw else None
+            if morsel and morsel.value:
+                scope["user"], scope["token"] = await _load_user(morsel.value)
         return await self.app(scope, receive, send)
