@@ -80,6 +80,9 @@ MANAGER_TOOLS = [
     _tool("get_operating_expenses", "Net revenue vs logged overheads (rent, gas, electricity, salaries, taxes) by week or month.",
           {**_period("30d"), "group_by": {"type": "string", "enum": ["week", "month"]}}),
     _tool("get_guest_sentiment", "QR review ratings, sentiment per aspect and lowest-rated dishes.", _period("30d")),
+    _tool("get_sales_forecast", "Predicted net sales for today and the next days (Holt-Winters on past daily sales), "
+          "with an 80% low-high range per day, a total and the model's error on last week.",
+          {"days": {"type": "integer", "description": "How many days ahead, 1-14. Default 7."}}),
     _tool("get_demand_forecast", "Next 7 days ingredient usage forecast and days of stock cover."),
     _tool("get_shift_cashier_audit", "Refund reasons and cashier shifts with unusual refund counts.", _period("30d")),
     _tool("get_recent_orders", "Most recent orders with status, table, waiter and total.",
@@ -206,6 +209,12 @@ def run_manager_tool(tenant, name, args):
         return json.dumps({"result": _live_floor(tenant)}, default=str)
     if name == "get_inventory_alerts":
         return json.dumps({"result": operations.inventory_alerts(tenant)}, default=str)
+    if name == "get_sales_forecast":
+        from apps.analytics.services.forecast import sales_forecast
+
+        data = sales_forecast(tenant, horizon=int(args.get("days") or 7))
+        data.pop("history", None)
+        return json.dumps({"result": data}, default=str)
     if name == "get_demand_forecast":
         data = [{k: v for k, v in row.items() if k != "actual"} for row in operations.demand_forecast(tenant)]
         return json.dumps({"result": data}, default=str)
