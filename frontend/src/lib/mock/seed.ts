@@ -96,8 +96,12 @@ export interface DemoState {
   requests: TableRequest[];
   reviewTokens: ReviewTokenRecord[];
   orderSeq: number;
-  /** Active waiters (id + name) for handover and table sections. */
-  waiters?: { id: string; name: string }[];
+  /** Active waiters for handover and assigning, with who is on shift right now. */
+  waiters?: { id: string; name: string; on_shift?: boolean; shift_started_at?: string | null }[];
+  /** Live mode: the signed-in waiter's own shift. */
+  myShift?: { on_shift: boolean; started_at: string | null };
+  /** Demo mode: waiter id -> when their shift started (only waiters on shift are listed). */
+  waiterShifts?: Record<string, string>;
   /** Live (django) mode only: server analytics and load state. */
   live?: { ready: boolean; analytics: LiveAnalytics | null };
 }
@@ -704,6 +708,8 @@ export function buildSeed(anchor: number): DemoState {
     requests,
     reviewTokens,
     orderSeq: seq,
+    // Usman is already on the floor; Ali starts his shift after signing in.
+    waiterShifts: { u_w2: ago(80) },
   };
 }
 

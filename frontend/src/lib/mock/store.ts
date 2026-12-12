@@ -144,6 +144,15 @@ function me(s: DemoState): { id: string; name: string; role: UserRole } {
 
 const OPEN_STATUSES: OrderSnapshotDTO["status"][] = ["PENDING", "PREPARING", "READY"];
 
+/** The on-shift waiter with the fewest open, unserved orders (ties: who started first). */
+function leastBusyWaiter(s: DemoState): { id: string; name: string } | null {
+  const shifts = s.waiterShifts ?? {};
+  const on = s.staff.filter((u) => u.role === "WAITER" && u.is_active && shifts[u.id]);
+  if (!on.length) return null;
+  const load = (id: string) => s.orders.filter((o) => o.server_id === id && OPEN_STATUSES.includes(o.status) && !o.served_at).length;
+  return [...on].sort((a, b) => load(a.id) - load(b.id) || shifts[a.id].localeCompare(shifts[b.id]))[0];
+}
+
 /** Recompute an order's money after voids or part payments (mirrors the server's rules). */
 function retotal(o: OrderSnapshotDTO) {
   const gross = o.items.filter((i) => !i.voided_at).reduce((a, i) => a + Number(i.line_total_pkr ?? 0), 0);
@@ -179,6 +188,7 @@ export const demo = {
     let created: OrderSnapshotDTO | null = null;
     update((s) => {
       const tb = input.tableId ? s.tables.find((t) => t.id === input.tableId) : null;
+      const pool = input.actor.role === "WAITER" || !tb ? null : leastBusyWaiter(s);
       const items: OrderItemSnapshotDTO[] = input.lines
         .filter((l) => l.qty > 0)
         .map((l, i) => {
@@ -222,10 +232,10 @@ export const demo = {
         ready_at: null,
         paid_at: null,
         table_id: tb?.id ?? null,
-        // A waiter serves their own order; a kiosk order goes to the table's section waiter (or waits unclaimed).
-        server_id: input.actor.role === "WAITER" ? me(s).id : (tb?.assigned_waiter_id ?? null),
-        server_name_snapshot: input.actor.role === "WAITER" ? input.actor.name : (tb?.assigned_waiter_name ?? null),
-        claimed_at: input.actor.role === "WAITER" || tb?.assigned_waiter_id ? nowIso() : null,
+        // A waiter serves their own order; a kiosk order goes to the least busy waiter on shift (or waits unclaimed).
+        server_id: input.actor.role === "WAITER" ? me(s).id : (pool?.id ?? null),
+        server_name_snapshot: input.actor.role === "WAITER" ? input.actor.name : (pool?.name ?? null),
+        claimed_at: input.actor.role === "WAITER" || pool ? nowIso() : null,
         served_at: null,
         paid_total_pkr: "0.00",
         balance_due_pkr: money(gross),
@@ -461,8 +471,9 @@ export const demo = {
         kind,
         created_at: nowIso(),
         resolved: false,
-        claimed_by_id: me(s).role === "WAITER" ? me(s).id : (tb.assigned_waiter_id ?? null),
-        claimed_by_name: me(s).role === "WAITER" ? me(s).name : (tb.assigned_waiter_name ?? null),
+        // A guest's call reaches every waiter on shift; the first "On my way" takes it.
+        claimed_by_id: me(s).role === "WAITER" ? me(s).id : null,
+        claimed_by_name: me(s).role === "WAITER" ? me(s).name : null,
       });
       recalcTable(s, tableId);
     });
@@ -574,6 +585,41 @@ export const demo = {
       retotal(o);
       recalcTable(s, s.tables.find((t) => t.name === o.table_name_snapshot)?.id);
     });
+  },
+
+  /** Waiter floor shift: only waiters on shift take orders and answer tables. */
+  startShift() {
+    update((s) => {
+      const who = me(s);
+      s.waiterShifts = { ...(s.waiterShifts ?? {}), [who.id]: s.waiterShifts?.[who.id] ?? nowIso() };
+    });
+    notify({ tone: "info", text: "You're on shift. New table orders and calls will reach you." });
+  },
+
+  endShift(waiterId?: string) {
+    let released = 0;
+    update((s) => {
+      const id = waiterId ?? me(s).id;
+      const rest = { ...(s.waiterShifts ?? {}) };
+      delete rest[id];
+      s.waiterShifts = rest;
+      // Unserved work goes back to the floor so someone on shift picks it up.
+      s.orders.forEach((o) => {
+        if (o.server_id === id && OPEN_STATUSES.includes(o.status) && !o.served_at) {
+          o.server_id = null;
+          o.server_name_snapshot = null;
+          o.claimed_at = null;
+          released++;
+        }
+      });
+      s.requests.forEach((r) => {
+        if (r.claimed_by_id === id && !r.resolved) {
+          r.claimed_by_id = null;
+          r.claimed_by_name = null;
+        }
+      });
+    });
+    notify({ tone: "info", text: released ? `Shift ended. ${released} open order${released === 1 ? "" : "s"} went back to the floor.` : "Shift ended." });
   },
 
   handover(toWaiterId: string, fromWaiterId?: string) {

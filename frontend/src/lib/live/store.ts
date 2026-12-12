@@ -101,7 +101,7 @@ export function useSocketStatus(): SocketStatus {
 type Key =
   | "categories" | "menu" | "kioskMenu" | "floors" | "tables" | "requests" | "orders" | "kds" | "kiosk"
   | "ingredients" | "ledger" | "refunds" | "shifts" | "expenses" | "reviews" | "audit" | "staff"
-  | "tenants" | "lifecycle" | "analytics" | "myTenant" | "waiters" | "kitchenMenu";
+  | "tenants" | "lifecycle" | "analytics" | "myTenant" | "waiters" | "kitchenMenu" | "myShift";
 
 const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
   categories: async () => ({ categories: rows(await api.get<Page<MenuCategoryDTO>>("menu/categories/")) }),
@@ -125,7 +125,8 @@ const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
       ),
     };
   },
-  waiters: async () => ({ waiters: await api.get<{ id: string; name: string }[]>("waiters/") }),
+  waiters: async () => ({ waiters: await api.get<NonNullable<DemoState["waiters"]>>("waiters/") }),
+  myShift: async () => ({ myShift: await api.get<NonNullable<DemoState["myShift"]>>("waiters/shift") }),
   orders: async () => ({ orders: (await api.get<Json[]>("orders/?limit=400")).map((o) => toOrder(o)) }),
   kds: async () => ({ orders: (await api.get<Json[]>("kds/tickets")).map((o) => toOrder(o, true)) }),
   kiosk: async () => {
@@ -213,9 +214,9 @@ const PLAN: Record<UserRole, { first: Key[]; poll: Key[] }> = {
   PLATFORM_OWNER: { first: ["tenants", "lifecycle", "audit"], poll: ["tenants"] },
   MANAGER: {
     first: ["myTenant", "categories", "menu", "floors", "tables", "requests", "orders", "ingredients", "ledger", "refunds", "shifts", "expenses", "reviews", "audit", "staff", "waiters", "analytics"],
-    poll: ["orders", "tables", "ingredients"],
+    poll: ["orders", "tables", "ingredients", "waiters"],
   },
-  WAITER: { first: ["categories", "menu", "floors", "tables", "requests", "orders", "waiters"], poll: ["tables", "requests", "orders"] },
+  WAITER: { first: ["myShift", "categories", "menu", "floors", "tables", "requests", "orders", "waiters"], poll: ["myShift", "tables", "requests", "orders", "waiters"] },
   CASHIER: { first: ["categories", "menu", "requests", "orders", "refunds", "shifts"], poll: ["requests", "orders"] },
   KDS: { first: ["kds", "kitchenMenu"], poll: ["kds"] },
   TABLE_CUSTOMER: { first: ["kioskMenu", "kiosk"], poll: ["kiosk"] },
@@ -445,6 +446,25 @@ export const live = {
   },
   async voidItem(orderId: string, itemId: string, reason: string) {
     await orderAction(`orders/${orderId}/void`, { item_id: itemId, reason }, session?.role === "TABLE_CUSTOMER" ? ["kiosk"] : ["tables"]);
+  },
+  /** Waiter floor shift: only waiters on shift take orders and answer tables. */
+  async startShift() {
+    const out = await run(() => api.post<NonNullable<DemoState["myShift"]>>("waiters/shift", { action: "start" }), ["waiters", "orders", "requests"]);
+    if (out) {
+      patch({ myShift: out });
+      notify({ tone: "info", text: "You're on shift. New table orders and calls will reach you." });
+    }
+  },
+  /** End my shift, or (manager) someone else's. Unserved orders and calls go back to the floor. */
+  async endShift(waiterId?: string) {
+    const out = await run(
+      () => api.post<{ released_orders: number }>(waiterId ? `waiters/${waiterId}/end-shift` : "waiters/shift", waiterId ? {} : { action: "end" }),
+      ["waiters", "orders", "requests"]
+    );
+    if (!out) return;
+    if (!waiterId) patch({ myShift: { on_shift: false, started_at: null } });
+    const n = out.released_orders;
+    notify({ tone: "info", text: n ? `Shift ended. ${n} open order${n === 1 ? "" : "s"} went back to the floor.` : "Shift ended." });
   },
   async handover(toWaiterId: string, fromWaiterId?: string) {
     const body: Json = { to_waiter_id: toWaiterId };
