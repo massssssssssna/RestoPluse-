@@ -12,5 +12,7 @@ urlpatterns = [
     path("sales-vs-expenses", v.SalesVsExpensesView.as_view()),
     path("sentiment", v.SentimentView.as_view()),
     path("forecast", v.ForecastView.as_view()),
+    path("sales-forecast", v.SalesForecastView.as_view()),
+    path("statement.pdf", v.StatementPdfView.as_view()),
     path("inventory-alerts", v.InventoryAlertsView.as_view()),
 ]

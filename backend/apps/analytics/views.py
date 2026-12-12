@@ -5,7 +5,7 @@ from apps.core.params import int_param, uuid_param
 from apps.core.permissions import MANAGER, roles
 from apps.core.utils import range_from_query
 
-from .services import menu, operations, revenue
+from .services import forecast, menu, operations, revenue
 
 
 class _ManagerAnalytics(APIView):
@@ -83,3 +83,35 @@ class InventoryAlertsView(APIView):
 
     def get(self, request):
         return Response({"data": operations.inventory_alerts(request.user.tenant)})
+
+
+class SalesForecastView(APIView):
+    """GET /api/v1/analytics/sales-forecast?days=7&history=56 — Holt-Winters forecast of net sales."""
+
+    permission_classes = [roles(MANAGER)]
+
+    def get(self, request):
+        p = request.query_params
+        return Response({"data": forecast.sales_forecast(request.user.tenant, int_param(p, "history", 56, 14, 180),
+                                                          int_param(p, "days", 7, 1, 14))})
+
+
+class StatementPdfView(APIView):
+    """GET /api/v1/analytics/statement.pdf?from=YYYY-MM-DD&to=YYYY-MM-DD (or ?range=30d) — account statement."""
+
+    permission_classes = [roles(MANAGER)]
+
+    def get(self, request):
+        from django.http import HttpResponse
+        from django.utils.text import slugify
+
+        from .services.statement import build_statement_pdf
+
+        start, end, _ = range_from_query(request, 30)
+        tenant = request.user.tenant
+        pdf, d = build_statement_pdf(tenant, start, end, request.user.name)
+        name = f"{slugify(tenant.name) or 'restaurant'}-statement-{d['first_day']}-to-{d['last_day']}.pdf"
+        res = HttpResponse(pdf, content_type="application/pdf")
+        res["Content-Disposition"] = f'attachment; filename="{name}"'
+        res["Cache-Control"] = "no-store"
+        return res
