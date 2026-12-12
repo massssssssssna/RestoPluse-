@@ -37,6 +37,19 @@ async function proxyToDjango(request: NextRequest, context: { params: Promise<{ 
   const idempotencyKey = request.headers.get("idempotency-key");
   if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
 
+  // CSRF wall: the session cookies ride on every browser request to this host, so a write must
+  // come from a page of this same site. (Django checks the same thing for direct cookie calls.)
+  if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    const origin = request.headers.get("origin");
+    const site = request.headers.get("sec-fetch-site");
+    if ((origin && origin !== request.nextUrl.origin) || (site && site !== "same-origin" && site !== "none")) {
+      return NextResponse.json(
+        { error: { code: "CROSS_SITE_BLOCKED", message: "This request came from another site and was blocked." } },
+        { status: 403 }
+      );
+    }
+  }
+
   const cookieHeader = AUTH_COOKIES.map((name) => {
     const value = request.cookies.get(name)?.value;
     return value ? `${name}=${value}` : null;

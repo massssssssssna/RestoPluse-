@@ -29,6 +29,8 @@ const REASONS: Record<string, string> = {
   TENANT_ACCESS_EXPIRED: "This restaurant's plan has expired. Ask the platform owner to extend it.",
   TENANT_SUSPENDED: "This restaurant is suspended. Ask the platform owner to reactivate it.",
   INVALID_REFRESH: "Your session ended. Please sign in again.",
+  session_expired: "Your session ended. Please sign in again.",
+  ACCOUNT_LOCKED: "Too many wrong passwords. This account is locked for 15 minutes.",
 };
 
 const ICONS: Record<UserRole, typeof Tablet> = {
