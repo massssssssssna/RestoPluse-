@@ -70,11 +70,12 @@ def deduct_recipe_stock(order, actor_name, actor=None):
 
     needed = defaultdict(Decimal)
     labels = defaultdict(list)
-    lines = RecipeLine.objects.filter(menu_item_id__in=[i.menu_item_id for i in order.items.all() if i.menu_item_id])
+    live_items = [i for i in order.items.all() if i.voided_at is None]
+    lines = RecipeLine.objects.filter(menu_item_id__in=[i.menu_item_id for i in live_items if i.menu_item_id])
     by_item = defaultdict(list)
     for line in lines:
         by_item[line.menu_item_id].append(line)
-    for item in order.items.all():
+    for item in live_items:
         for line in by_item.get(item.menu_item_id, []):
             needed[line.ingredient_id] += line.raw_quantity_per_unit * item.qty
             labels[line.ingredient_id].append(f"{item.item_name_snapshot} x{item.qty}")

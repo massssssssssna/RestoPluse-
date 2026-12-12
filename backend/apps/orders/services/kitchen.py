@@ -1,6 +1,6 @@
 from django.db import transaction
 
-from apps.core.exceptions import BusinessRuleError
+from apps.core.exceptions import BusinessRuleError, Conflict
 from apps.core.utils import now
 from apps.inventory.services import deduct_recipe_stock
 from apps.realtime.publish import publish_order, publish_stock_alerts
@@ -10,10 +10,21 @@ from ..models import Order
 FINAL = {"CANCELLED", "REFUNDED"}
 
 
+def _check_expected(order, expected):
+    """A double tap or a second screen must not push a ticket two steps. The client says what it
+    saw; if the ticket already moved, nothing happens and the screen refreshes."""
+    if expected and order.kitchen_status != expected:
+        raise Conflict(
+            f"{order.order_number} is already {order.kitchen_status.lower()}. Your screen was out of date.",
+            code="STALE_STATE",
+        )
+
+
 @transaction.atomic
-def bump(user, order_id):
+def bump(user, order_id, expected=None):
     """PENDING -> PREPARING (atomic recipe stock deduction) -> READY."""
     order = Order.objects.select_for_update().get(pk=order_id, tenant=user.tenant)
+    _check_expected(order, expected)
     if order.status in FINAL:
         raise BusinessRuleError("This order is closed.")
     at = now()
@@ -36,9 +47,12 @@ def bump(user, order_id):
 
 
 @transaction.atomic
-def recall(user, order_id):
+def recall(user, order_id, expected=None):
     """READY -> PREPARING when a chef bumped by mistake (no second stock deduction)."""
     order = Order.objects.select_for_update().get(pk=order_id, tenant=user.tenant)
+    _check_expected(order, expected)
+    if order.served_at:
+        raise BusinessRuleError("This order was already served; it can't go back to the kitchen.")
     if order.kitchen_status != "READY":
         raise BusinessRuleError("Only READY tickets can be recalled.")
     order.kitchen_status, order.ready_at = "PREPARING", None
