@@ -21,7 +21,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.audit.models import AuditEvent
 from apps.core.utils import PKT, money, qty3
-from apps.dining.models import DiningTable, Floor, TableRequest
+from apps.dining.models import DiningTable, Floor, TableRequest, WaiterShift
 from apps.expenses.models import ExpenseLedger
 from apps.inventory.models import Ingredient, StockLedger
 from apps.menu.models import MenuCategory, MenuItem, RecipeLine
@@ -338,11 +338,11 @@ class Builder:
         ali, usman, sana = staff[f"ali@{SG}"], staff[f"usman@{SG}"], staff[f"sana@{SG}"]
         by_name = {m.name: m for m in p.menu}
         tb = {x.name: x for x in p.tables}
-        # Sections: kiosk orders and calls from these tables go to their waiter first.
-        sections = {ali: ("T-01", "T-02", "T-03", "T-04", "T-05", "T-06", "T-07", "T-08"),
-                    usman: ("T-09", "T-10", "T-11", "T-12", "T-14")}
-        for w, names in sections.items():
-            DiningTable.objects.filter(tenant=p.t, name__in=names).update(assigned_waiter=w)
+        # Tonight's floor: Ali and Usman started their shifts; every waiter can serve every table,
+        # and kiosk orders go to whichever of them on shift is least busy.
+        for w, started in ((ali, 95), (usman, 70)):
+            WaiterShift.objects.create(tenant=p.t, waiter=w, waiter_name_snapshot=w.name,
+                                       started_at=self.now - timedelta(minutes=started))
 
         def mins(m):
             return self.now - timedelta(minutes=m)
