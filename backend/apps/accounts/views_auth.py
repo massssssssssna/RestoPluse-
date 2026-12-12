@@ -1,0 +1,88 @@
+from django.conf import settings
+from django.contrib.auth.hashers import check_password
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from apps.core.authentication import enforce_tenant_access
+from apps.core.db import rls_bypass
+
+from .models import User
+from .serializers import LoginSerializer, session_payload
+from .tokens import clear_auth_cookies, issue_tokens, set_auth_cookies
+
+DUMMY_HASH = "pbkdf2_sha256$1000000$x$Zm9v"
+
+
+def _login_response(user):
+    access, refresh = issue_tokens(user)
+    body = {"user": session_payload(user), "access": access, "refresh": refresh}
+    response = Response(body)
+    set_auth_cookies(response, access, refresh)
+    return response
+
+
+class LoginView(APIView):
+    """POST /api/v1/auth/login — one login page for all 6 roles."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        data = LoginSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        email = data.validated_data["email"].lower()
+        password = data.validated_data["password"]
+        with rls_bypass():
+            user = User.objects.select_related("tenant", "table", "table__floor").filter(email=email).first()
+            if user is None:
+                check_password(password, DUMMY_HASH)  # same timing as a real check
+            if user is None or not user.check_password(password) or not user.is_active:
+                return Response(
+                    {"error": {"code": "INVALID_CREDENTIALS", "message": "Email or password is incorrect."}},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+            enforce_tenant_access(user)
+            return _login_response(user)
+
+
+class RefreshView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        raw = request.data.get("refresh") or request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+        try:
+            token = RefreshToken(raw)
+        except (TokenError, TypeError):
+            return Response({"error": {"code": "INVALID_REFRESH", "message": "Please sign in again."}}, status=401)
+        with rls_bypass():
+            user = User.objects.select_related("tenant", "table", "table__floor").filter(id=token["user_id"]).first()
+            if not user or not user.is_active or user.token_version != token.get("tv", 0):
+                return Response({"error": {"code": "INVALID_REFRESH", "message": "Please sign in again."}}, status=401)
+            enforce_tenant_access(user)
+            return _login_response(user)
+
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        with rls_bypass():
+            user.invalidate_sessions()
+            user.save(update_fields=["token_version"])
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        clear_auth_cookies(response)
+        return response
+
+
+class MeView(APIView):
+    def get(self, request):
+        return Response(session_payload(request.user))
