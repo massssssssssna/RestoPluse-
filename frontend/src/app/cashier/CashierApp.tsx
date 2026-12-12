@@ -19,6 +19,9 @@ import {
 } from "lucide-react";
 import { LogoMark } from "@/components/brand/Logo";
 import { cartTotal, MenuPad, useCart } from "@/components/pos/MenuPad";
+import { VoidButton } from "@/components/pos/VoidButton";
+import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
+import { notify } from "@/lib/api/client";
 import { ThermalReceipt } from "@/components/print/Receipt";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -62,6 +65,8 @@ export function CashierApp() {
   const [redeem, setRedeem] = useState(false);
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
   const [received, setReceived] = useState("");
+  const [split, setSplit] = useState(false);
+  const [splitAmount, setSplitAmount] = useState("");
   const [receipt, setReceipt] = useState<{ id: string; cash?: { received: number; change: number; method: "CASH" | "CARD" } } | null>(null);
   const [refundFor, setRefundFor] = useState<OrderSnapshotDTO | null>(null);
   const [handover, setHandover] = useState(false);
@@ -96,10 +101,16 @@ export function CashierApp() {
     return () => window.clearTimeout(id);
   }, [phone]);
   const gross = Number(order?.gross_total_pkr ?? 0);
-  const disc = Math.min(gross, Math.max(0, Number(discount) || 0) + (redeem && customer ? Math.min(customer.points, gross) : 0));
-  const due = gross - disc;
-  const change = Math.max(0, (Number(received) || 0) - due);
-  const canPay = !!order && !isPaidLike(order) && (method === "CARD" || Number(received) >= due) && !!shift;
+  // Split bills: discount and points only count on the first payment; later guests pay the balance.
+  const paidSoFar = Number(order?.paid_total_pkr ?? 0);
+  const firstPayment = paidSoFar === 0;
+  const disc = firstPayment
+    ? Math.min(gross, Math.max(0, Number(discount) || 0) + (redeem && customer ? Math.min(customer.points, gross) : 0))
+    : Number(order?.discount_pkr ?? 0);
+  const due = Math.max(0, gross - disc - paidSoFar);
+  const payNow = split ? Math.min(due, Math.max(0, Number(splitAmount) || 0)) : due;
+  const change = Math.max(0, (Number(received) || 0) - payNow);
+  const canPay = !!order && !isPaidLike(order) && payNow > 0 && (method === "CARD" || Number(received) >= payNow) && !!shift;
 
   function reset() {
     setDiscount("");
@@ -107,22 +118,31 @@ export function CashierApp() {
     setRedeem(false);
     setReceived("");
     setMethod("CASH");
+    setSplit(false);
+    setSplitAmount("");
   }
 
   async function pay() {
     if (!order || !canPay || paying) return;
     setPaying(true);
     const token = await demo.payOrder(order.id, {
-      discount: disc,
+      discount: firstPayment ? disc : 0,
       cashier: ME.name,
       method,
-      loyaltyPhone: customer?.phone,
-      redeemPoints: redeem && customer ? Math.min(customer.points, gross) : 0,
+      loyaltyPhone: firstPayment ? customer?.phone : undefined,
+      redeemPoints: firstPayment && redeem && customer ? Math.min(customer.points, gross) : 0,
       received: method === "CASH" ? Number(received) : undefined,
+      amount: split ? payNow : undefined,
     });
     setPaying(false);
     if (token === null) return; // the error is already shown
-    setReceipt({ id: order.id, cash: { received: method === "CASH" ? Number(received) : due, change, method } });
+    if (token === "PART_PAID") {
+      notify({ tone: "info", text: `${formatPKR(payNow)} taken${method === "CASH" && change > 0 ? ` · change ${formatPKR(change)}` : ""}. ${formatPKR(due - payNow)} still to pay.` });
+      setReceived("");
+      setSplitAmount("");
+      return;
+    }
+    setReceipt({ id: order.id, cash: { received: method === "CASH" ? Number(received) : payNow, change, method } });
     reset();
   }
 
@@ -182,6 +202,7 @@ export function CashierApp() {
           </button>
         </div>
       </header>
+      <ConnectionBanner />
 
       <div className="grid min-h-0 flex-1 grid-cols-[42%_58%]">
         {/* LEFT: queue */}
@@ -227,7 +248,8 @@ export function CashierApp() {
                         <span className="tabular-nums-mono text-[14px] font-semibold">#{o.order_number}</span>
                         <Badge tone={st.tone} dot>{st.label}</Badge>
                         {o.table_name_snapshot && billReq.has(o.table_name_snapshot) && !isPaidLike(o) && <Badge tone="accent">Bill requested</Badge>}
-                        <span className="tabular-nums-mono ml-auto text-[14px] font-semibold">{formatPKR(isPaidLike(o) ? o.net_total_pkr ?? 0 : o.gross_total_pkr ?? 0)}</span>
+                        <span className="tabular-nums-mono ml-auto text-[14px] font-semibold">{formatPKR(isPaidLike(o) ? o.net_total_pkr ?? 0 : Number(o.paid_total_pkr ?? 0) > 0 ? o.balance_due_pkr ?? 0 : o.gross_total_pkr ?? 0)}</span>
+                      {!isPaidLike(o) && Number(o.paid_total_pkr ?? 0) > 0 && <Badge tone="amber">part paid</Badge>}
                       </div>
                       <p className="mt-1.5 flex items-center gap-1.5 text-[12.5px] text-ink-muted">
                         <Icon size={13} />
@@ -267,7 +289,7 @@ export function CashierApp() {
                   <p className="tabular-nums-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">{isPaidLike(order) ? "Paid bill" : "Checkout"}</p>
                   <p className="tabular-nums-mono mt-0.5 font-display text-2xl font-bold">#{order.order_number}</p>
                   <p className="text-[13px] text-ink-muted">
-                    {order.table_name_snapshot ? `${order.floor_name_snapshot} · ${order.table_name_snapshot}` : "Takeaway"} · served by {order.actor_name_snapshot}
+                    {order.table_name_snapshot ? `${order.floor_name_snapshot} · ${order.table_name_snapshot}` : "Takeaway"} · served by {order.server_name_snapshot ?? order.actor_name_snapshot}
                   </p>
                 </div>
                 <Badge tone={STATUS[order.status].tone} dot>{STATUS[order.status].label}</Badge>
@@ -278,11 +300,18 @@ export function CashierApp() {
                   <table className="w-full text-[13.5px]">
                     <tbody>
                       {order.items.map((it) => (
-                        <tr key={it.id} className="border-b border-dashed border-hairline">
+                        <tr key={it.id} className={cn("border-b border-dashed border-hairline", it.voided_at && "text-ink-muted")}>
                           <td className="tabular-nums-mono w-10 py-2.5 font-semibold">{it.qty}×</td>
-                          <td className="py-2.5">{it.item_name_snapshot}{it.notes && <span className="block text-[12px] text-ink-muted">{it.notes}</span>}</td>
+                          <td className="py-2.5">
+                            <span className={cn(it.voided_at && "line-through")}>{it.item_name_snapshot}</span>
+                            {it.voided_at && <span className="ml-2 text-[11.5px]">removed · {it.void_reason}</span>}
+                            {!it.voided_at && order.status === "PENDING" && paidSoFar === 0 && (
+                              <VoidButton label={it.item_name_snapshot} onVoid={(reason) => demo.voidItem(order.id, it.id, reason)} />
+                            )}
+                            {it.notes && <span className="block text-[12px] text-ink-muted">{it.notes}</span>}
+                          </td>
                           <td className="tabular-nums-mono py-2.5 text-right text-ink-muted">{Number(it.unit_price_snapshot).toLocaleString("en-PK")}</td>
-                          <td className="tabular-nums-mono w-28 py-2.5 text-right font-medium">{formatPKR(it.line_total_pkr ?? 0)}</td>
+                          <td className={cn("tabular-nums-mono w-28 py-2.5 text-right font-medium", it.voided_at && "line-through")}>{formatPKR(it.line_total_pkr ?? 0)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -299,7 +328,8 @@ export function CashierApp() {
                     ) : (
                       <>
                         {disc > 0 && <Row l="Discount & points" v={`−${formatPKR(disc)}`} className="text-status-green" />}
-                        <Row l="Total due" v={formatPKR(due)} className="border-t border-hairline pt-2 text-[22px] font-bold" />
+                        {paidSoFar > 0 && <Row l="Already paid" v={`−${formatPKR(paidSoFar)}`} className="text-status-green" />}
+                        <Row l={paidSoFar > 0 ? "Balance due" : "Total due"} v={formatPKR(due)} className="border-t border-hairline pt-2 text-[22px] font-bold" />
                       </>
                     )}
                   </div>
@@ -333,6 +363,7 @@ export function CashierApp() {
                     </div>
                   ) : (
                     <div className="space-y-4">
+                      {firstPayment && (<>
                       <Field label="Loyalty customer (phone)">
                         <div className="relative">
                           <UserRound size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted" />
@@ -355,6 +386,16 @@ export function CashierApp() {
                       <Field label="Discount (PKR)">
                         <Input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" className="tabular-nums-mono" />
                       </Field>
+                      </>)}
+                      <label className="flex items-center gap-3 text-[13px]">
+                        <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} className="size-4 accent-[#9A4A2C]" />
+                        Split the bill (guests pay separately)
+                      </label>
+                      {split && (
+                        <Field label={`Paying now (of ${formatPKR(due)})`}>
+                          <Input type="number" value={splitAmount} onChange={(e) => setSplitAmount(e.target.value)} placeholder={String(Math.ceil(due / 2))} className="tabular-nums-mono" />
+                        </Field>
+                      )}
                       <Segmented
                         size="md"
                         value={method}
@@ -368,12 +409,12 @@ export function CashierApp() {
                       {method === "CASH" && (
                         <>
                           <Field label="Cash received">
-                            <Input type="number" value={received} onChange={(e) => setReceived(e.target.value)} className="tabular-nums-mono h-12 text-lg" placeholder={String(due)} />
+                            <Input type="number" value={received} onChange={(e) => setReceived(e.target.value)} className="tabular-nums-mono h-12 text-lg" placeholder={String(payNow)} />
                           </Field>
                           <div className="grid grid-cols-4 gap-1.5">
-                            {[due, 1000, 2000, 5000].map((v, i) => (
-                              <button key={i} onClick={() => setReceived(String(i === 0 ? v : Math.ceil(due / v) * v))} className="tabular-nums-mono h-10 rounded-md border border-hairline bg-surface text-[12.5px] hover:border-ink">
-                                {i === 0 ? "Exact" : (Math.ceil(due / v) * v).toLocaleString("en-PK")}
+                            {[payNow, 1000, 2000, 5000].map((v, i) => (
+                              <button key={i} onClick={() => setReceived(String(i === 0 ? v : Math.ceil(payNow / v) * v))} className="tabular-nums-mono h-10 rounded-md border border-hairline bg-surface text-[12.5px] hover:border-ink">
+                                {i === 0 ? "Exact" : (Math.ceil(payNow / v) * v).toLocaleString("en-PK")}
                               </button>
                             ))}
                           </div>
@@ -387,7 +428,7 @@ export function CashierApp() {
                         <p className="flex items-center gap-1.5 text-[12px] text-status-amber"><AlertTriangle size={13} /> Kitchen hasn&apos;t marked this ready yet.</p>
                       )}
                       <Button size="xl" variant="primary" className="w-full" disabled={!canPay} onClick={pay}>
-                        <Printer size={18} /> Pay & print 76mm + QR
+                        <Printer size={18} aria-hidden /> {split && payNow < due ? `Take ${formatPKR(payNow)}` : "Pay & print 76mm + QR"}
                       </Button>
                     </div>
                   )}
