@@ -8,6 +8,7 @@ import {
   History,
   LayoutGrid,
   MessageSquareText,
+  LineChart,
   ReceiptText,
   Users,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { useNow } from "@/lib/hooks";
 import { useDemo } from "@/lib/data";
 import { useSession } from "@/lib/useSession";
 import { Overview } from "./sections/Overview";
+import { Reports } from "./sections/Reports";
 import {
   FloorsSection,
   HistorySection,
@@ -28,10 +30,11 @@ import {
   StaffSection,
 } from "./sections/BackOffice";
 
-type Key = "overview" | "menu" | "inventory" | "floors" | "staff" | "refunds" | "history" | "reviews";
+type Key = "overview" | "reports" | "menu" | "inventory" | "floors" | "staff" | "refunds" | "history" | "reviews";
 
 const TITLES: Record<Key, [string, string]> = {
   overview: ["Executive overview", "All figures in PKR, PKT"],
+  reports: ["Profit & forecast", "Pick 1, 3 or 6 months or your own dates"],
   menu: ["Menu & recipes", "Dishes, prices and their raw-ingredient recipes"],
   inventory: ["Raw inventory", "Stock levels, purchases and the movement ledger"],
   floors: ["Floors & table logins", "Floor plan and per-table kiosk credentials"],
@@ -69,6 +72,7 @@ export function ManagerApp() {
 
   const nav: NavItem<Key>[] = [
     { key: "overview", label: "Overview & graphs", icon: BarChart3, group: "Insight" },
+    { key: "reports", label: "Profit & forecast", icon: LineChart, group: "Insight" },
     { key: "reviews", label: "QR reviews", icon: MessageSquareText, group: "Insight", badge: alerts ? <Badge tone="red" className="h-[18px] px-1.5">{alerts}</Badge> : undefined },
     { key: "menu", label: "Menu & recipes", icon: BookOpenText, group: "Back office" },
     { key: "inventory", label: "Raw inventory", icon: Boxes, group: "Back office", badge: low ? <Badge tone="amber" className="h-[18px] px-1.5">{low}</Badge> : undefined },
@@ -125,6 +129,7 @@ export function ManagerApp() {
               }}
             />
           )}
+          {view === "reports" && <Reports s={s} now={now} />}
           {view === "menu" && <MenuSection s={s} />}
           {view === "inventory" && <InventorySection s={s} />}
           {view === "floors" && <FloorsSection s={s} />}
