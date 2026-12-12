@@ -835,6 +835,11 @@ export const demo = {
     });
   },
 
+  resetTableLogin(tableId: string) {
+    const t = load().tables.find((x) => x.id === tableId);
+    if (t) notify({ tone: "info", text: `${t.kiosk_email} · demo password stays demo1234 in mock mode.` });
+  },
+
   addFloor(name: string) {
     update((s) => {
       s.floors.push({ id: uid("f"), tenant_id: ACTIVE_TENANT_ID, name, display_order: s.floors.length + 1 });

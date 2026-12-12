@@ -339,12 +339,17 @@ export function FloorsSection({ s }: { s: DemoState }) {
   const [seats, setSeats] = useState("4");
   const [newFloor, setNewFloor] = useState("");
   const tables = s.tables.filter((t) => t.floor_id === floor);
+  const waiters = s.waiters ?? s.staff.filter((u) => u.role === "WAITER" && u.is_active).map((u) => ({ id: u.id, name: u.name }));
 
+  // Passwords are shown once when made (never stored in the browser), so copy only the login email.
   function copy(t: (typeof tables)[number]) {
-    const pass = `Tbl-${t.name.slice(2)}-${t.seats}x!`;
-    void navigator.clipboard?.writeText(`${t.kiosk_email}\n${pass}`);
+    void navigator.clipboard?.writeText(t.kiosk_email);
     setCopied(t.id);
     window.setTimeout(() => setCopied(null), 1600);
+  }
+
+  async function giveFloor(waiterId: string) {
+    for (const t of tables) if (t.assigned_waiter_id !== (waiterId || null)) await demo.assignTableWaiter(t.id, waiterId || null);
   }
 
   return (
@@ -375,6 +380,13 @@ export function FloorsSection({ s }: { s: DemoState }) {
           <Input value={newFloor} onChange={(e) => setNewFloor(e.target.value)} placeholder="New floor name" className="h-8 w-40 text-[12.5px]" />
           <Button size="sm" type="submit" variant="ghost" disabled={!newFloor.trim()}>Add floor</Button>
         </form>
+        <label className="ml-auto flex items-center gap-2 text-[12.5px] text-ink-secondary">
+          Whole floor to
+          <Select className="h-8 w-44 text-[12.5px]" value="" onChange={(e) => void giveFloor(e.target.value)} aria-label="Give every table on this floor to a waiter">
+            <option value="" disabled>Pick a waiter…</option>
+            {waiters.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </Select>
+        </label>
       </div>
       <div className="grid gap-3 px-4 pb-5 sm:grid-cols-2 sm:px-5 xl:grid-cols-3">
         {tables.map((t) => (
@@ -386,14 +398,29 @@ export function FloorsSection({ s }: { s: DemoState }) {
               </div>
               <Badge tone={TABLE_TONE[t.status].tone} dot>{TABLE_TONE[t.status].label}</Badge>
             </div>
-            <div className="mt-4 flex items-center justify-between gap-2 rounded-md border border-dashed border-hairline-strong bg-canvas px-3 py-2">
+            <label className="mt-3 flex items-center gap-2 text-[12.5px] text-ink-secondary">
+              Waiter
+              <Select
+                className="h-8 flex-1 text-[12.5px]"
+                value={t.assigned_waiter_id ?? ""}
+                onChange={(e) => void demo.assignTableWaiter(t.id, e.target.value || null)}
+                aria-label={`Waiter for ${t.name}`}
+              >
+                <option value="">No section (anyone can take it)</option>
+                {waiters.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              </Select>
+            </label>
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-dashed border-hairline-strong bg-canvas px-3 py-2">
               <span className="min-w-0">
                 <span className="tabular-nums-mono block truncate text-[12px]">{t.kiosk_email}</span>
                 <span className="tabular-nums-mono block text-[11px] text-ink-muted">password ••••••••</span>
               </span>
-              <Button size="sm" variant="secondary" onClick={() => copy(t)}>
+              <Button size="sm" variant="secondary" onClick={() => copy(t)} aria-label={`Copy ${t.name} login email`}>
                 {copied === t.id ? <Check size={13} className="text-status-green" /> : <Copy size={13} />}
                 {copied === t.id ? "Copied" : "Copy"}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => void demo.resetTableLogin(t.id)} aria-label={`New password for ${t.name}`}>
+                <KeyRound size={13} /> New password
               </Button>
             </div>
           </div>

@@ -612,6 +612,13 @@ export const live = {
     if (ok) notify({ tone: "info", text: `Table T-${n} kiosk login: t${n}@${domain} · temporary password ${password}` });
   },
 
+  /** New kiosk password (old iPad session is signed out). Shown once, never stored. */
+  async resetTableLogin(tableId: string) {
+    const password = tempPassword();
+    const out = await run(() => api.post<{ kiosk_email: string }>(`dining/tables/${tableId}/credentials`, { kiosk_password: password }), ["audit"]);
+    if (out) notify({ tone: "info", text: `${out.kiosk_email} · new password ${password} (type it on the iPad now; it won't be shown again).` });
+  },
+
   async addFloor(name: string) {
     await run(() => api.post("dining/floors/", { name, display_order: state.floors.length + 1 }), ["floors"]);
   },
