@@ -89,7 +89,12 @@ Tests: `python manage.py test tests`. The DB role needs `CREATEDB` (the setup sc
 - The model is `AI_MODEL`. It defaults to `claude-haiku-4-5-20251001`, the cheapest model on FableAI's price list.
 - `POST /api/v1/assistant/chat {message, history?, voice?}` runs a manual tool-use loop (`assistant/service.py`). Claude can only call read-only tools (`assistant/tools.py`), and every number comes from Python.
 - Review sentiment (`reviews/sentiment.py`) uses the same model. If no key is set, it falls back to star-based rules, so a guest can always submit.
-- Voice: `POST /api/v1/assistant/voice-token` returns a LiveKit room token. The speech worker (STT → Claude → TTS) is not built yet.
+- Voice: `POST /api/v1/assistant/voice-token` returns a LiveKit room token. The speech worker lives in `voice_worker/` (Silero VAD → Deepgram STT → the same Django assistant → Cartesia TTS). Run it next to Django:
+  ```
+  pip install -r requirements-voice.txt
+  python -m voice_worker.agent dev
+  ```
+  It needs `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `DEEPGRAM_API_KEY` and `CARTESIA_API_KEY` in `backend/.env`. Only managers and the platform owner can talk to it, and it re-checks the login on every turn.
 
 ## Main endpoints (`/api/v1/`)
 

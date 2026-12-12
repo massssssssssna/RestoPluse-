@@ -54,7 +54,8 @@ class VoiceTokenView(APIView):
         claims = {
             "iss": settings.LIVEKIT_API_KEY, "sub": str(user.id), "name": user.name, "nbf": now, "exp": now + 3600,
             "video": {"room": room, "roomJoin": True, "canPublish": True, "canSubscribe": True},
-            "metadata": json.dumps({"role": user.role, "tenant_id": scope}),
+            # tv lets the voice worker drop the call if this login is signed out mid-conversation.
+            "metadata": json.dumps({"role": user.role, "tenant_id": scope, "tv": user.token_version}),
         }
         token = jwt.encode(claims, settings.LIVEKIT_API_SECRET, algorithm="HS256")
         return Response({"url": settings.LIVEKIT_URL, "room": room, "token": token})

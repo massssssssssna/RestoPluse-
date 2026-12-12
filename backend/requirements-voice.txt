@@ -1,0 +1,2 @@
+# Only for the voice worker process (python -m voice_worker.agent dev). Django does not need these.
+livekit-agents[deepgram,cartesia,silero]>=1.9,<2
