@@ -8,8 +8,8 @@ from apps.core.db import rls_bypass
 from apps.core.permissions import MANAGER, roles
 
 from . import services
-from .models import GuestReview
 from .serializers import GuestReviewSerializer, ReviewSubmitSerializer
+from .services import served_by
 
 MESSAGES = {
     "invalid": "This QR code is not valid.",
@@ -51,7 +51,7 @@ class PublicReviewView(APIView):
         body = {
             "valid": reason is None, "restaurant_name": tok.tenant.name, "restaurant_city": tok.tenant.city,
             "order_id": str(order.id), "order_number": order.order_number, "floor_name": order.floor_name_snapshot,
-            "table_name": order.table_name_snapshot, "seats": seats, "served_by_snapshot": order.actor_name_snapshot,
+            "table_name": order.table_name_snapshot, "seats": seats, "served_by_snapshot": served_by(order),
             "created_at": order.created_at, "items": items,
         }
         if reason:
@@ -80,7 +80,7 @@ class ReviewListView(generics.ListAPIView):
 
     def get_queryset(self):
         p = self.request.query_params
-        qs = GuestReview.objects.filter(tenant=self.request.user.tenant)
+        qs = services.published_reviews(self.request.user.tenant)
         if p.get("sentiment"):
             qs = qs.filter(sentiment=p["sentiment"].upper())
         if p.get("alert") == "1":

@@ -16,14 +16,14 @@ def _sum(qs, field="amount"):
 def kpis(tenant, start, end):
     """Graph strip 8.1: Net = Gross (settled payments) - verified refunds."""
     from apps.inventory.models import Ingredient
-    from apps.reviews.models import GuestReview
+    from apps.reviews.services import published_reviews
 
     pays = PaymentRecord.objects.filter(tenant=tenant, created_at__gte=start, created_at__lt=end)
     refunds = RefundLedger.objects.filter(tenant=tenant, created_at__gte=start, created_at__lt=end)
     gross, refund_total = _sum(pays), _sum(refunds)
     paid_orders = pays.values("order_id").distinct().count()
     low = [i for i in Ingredient.objects.filter(tenant=tenant, is_active=True) if i.stock_status != "HEALTHY"]
-    rating = GuestReview.objects.filter(tenant=tenant, created_at__gte=start, created_at__lt=end).aggregate(a=Avg("overall_rating"))["a"]
+    rating = published_reviews(tenant).filter(created_at__gte=start, created_at__lt=end).aggregate(a=Avg("overall_rating"))["a"]
     return {
         "gross_sales_pkr": money(gross),
         "refunds_pkr": money(refund_total),

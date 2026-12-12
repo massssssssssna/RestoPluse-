@@ -9,6 +9,7 @@ from apps.core.utils import PKT, pkt_day_start, pkt_today
 from apps.inventory.models import Ingredient, StockLedger
 from apps.orders.models import Order
 from apps.reviews.models import GuestReview
+from apps.reviews.services import published_reviews
 
 HOURS = list(range(12, 24)) + [0]
 ASPECTS = ["taste", "service_speed", "cleanliness", "hospitality", "value"]
@@ -29,7 +30,7 @@ def peak_hours(tenant, start, end, weekday=None):
 
 def sentiment(tenant, start, end):
     """Graph 7: positive/neutral/negative share per aspect + average stars."""
-    reviews = list(GuestReview.objects.filter(tenant=tenant, created_at__gte=start, created_at__lt=end))
+    reviews = list(published_reviews(tenant).filter(created_at__gte=start, created_at__lt=end))
     aspects = []
     for aspect in ASPECTS:
         tags = [r.aspect_sentiments.get(aspect) for r in reviews if r.aspect_sentiments.get(aspect)]
