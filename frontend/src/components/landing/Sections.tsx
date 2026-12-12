@@ -212,7 +212,7 @@ export function Journey() {
 
 const DOTS = [
   { n: "Mutton Karahi", p: 2950, u: 84, q: 1 },
-  { n: "BBQ Platter", p: 2400, u: 61, q: 1 },
+  { n: "BBQ Platter", p: 2650, u: 61, q: 1 },
   { n: "Imported Steak", p: 3800, u: 4, q: 3 },
   { n: "Lamb Platter", p: 3200, u: 7, q: 3 },
   { n: "Zinger Burger", p: 690, u: 112, q: 2 },
@@ -220,8 +220,8 @@ const DOTS = [
   { n: "Biryani", p: 650, u: 104, q: 2 },
   { n: "Club Sandwich", p: 750, u: 11, q: 4 },
   { n: "Plain Soup", p: 450, u: 6, q: 4 },
-  { n: "Malai Boti", p: 1350, u: 77, q: 1 },
-  { n: "Lava Cake", p: 890, u: 9, q: 3 },
+  { n: "Malai Boti", p: 2900, u: 77, q: 1 },
+  { n: "Prawn Platter", p: 2750, u: 9, q: 3 },
   { n: "Matka Kulfi", p: 320, u: 0, q: 4 },
 ];
 const QC: Record<number, string> = { 1: "#3F6A4C", 2: "#4E6278", 3: "#9E3B31", 4: "#76746E" };
@@ -229,8 +229,8 @@ const QC: Record<number, string> = { 1: "#3F6A4C", 2: "#4E6278", 3: "#9E3B31", 4
 export function MatrixTeaser() {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-120px" });
-  const x = (u: number) => 6 + (u / 120) * 88;
-  const y = (p: number) => 92 - (p / 4000) * 84;
+  const x = (u: number) => 10 + (u / 120) * 80;
+  const y = (p: number) => 86 - (p / 4000) * 70;
   return (
     <section id="matrix" className="bg-canvas py-24 sm:py-32">
       <div className="mx-auto grid max-w-[1320px] gap-14 px-5 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
@@ -288,7 +288,7 @@ export function MatrixTeaser() {
               {DOTS.map((d, i) => (
                 <motion.div
                   key={d.n}
-                  className="group absolute -translate-x-1/2 -translate-y-1/2"
+                  className="group absolute -translate-x-1/2 -translate-y-1/2 hover:z-30"
                   style={{ left: `${x(d.u)}%`, top: `${y(d.p)}%` }}
                   initial={{ scale: 0, opacity: 0 }}
                   animate={inView ? { scale: 1, opacity: 1 } : {}}
@@ -299,8 +299,8 @@ export function MatrixTeaser() {
                     style={{ background: QC[d.q] }}
                   />
                   <span
-                    className={`pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 whitespace-nowrap rounded bg-ink px-1.5 py-0.5 text-[10.5px] text-white transition-opacity ${
-                      d.n === "Imported Steak" ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                    className={`pointer-events-none absolute bottom-full z-20 mb-2 whitespace-nowrap rounded bg-ink px-1.5 py-0.5 text-[10.5px] text-white opacity-0 transition-opacity group-hover:opacity-100 ${
+                      x(d.u) > 55 ? "right-0" : "left-0"
                     }`}
                   >
                     {d.n} · <span className="tabular-nums-mono">PKR {d.p.toLocaleString("en-PK")} · {d.u} sold</span>
