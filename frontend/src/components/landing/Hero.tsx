@@ -173,21 +173,8 @@ export function Hero() {
   }, []);
 
   return (
-    <section
-      ref={ref}
-      onPointerMove={(e) => {
-        const r = ref.current?.getBoundingClientRect();
-        if (!r) return;
-        mx.set((e.clientX - r.left) / r.width);
-        my.set((e.clientY - r.top) / r.height);
-      }}
-      className="grain relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#0E0F11] text-[#F8F7F4]"
-    >
-      <Ribbons />
-      <motion.div className="pointer-events-none absolute inset-0" style={{ background: bg }} />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#0E0F11] to-transparent" />
-
-      {/* Nav */}
+    <>
+      {/* Nav: outside the isolated hero so it stays above every later section */}
       <header
         className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ${
           scrolled ? "border-b border-white/[0.06] bg-[#0E0F11]/85 backdrop-blur-md" : ""
@@ -219,6 +206,20 @@ export function Hero() {
           </div>
         </div>
       </header>
+    <section
+      ref={ref}
+      onPointerMove={(e) => {
+        const r = ref.current?.getBoundingClientRect();
+        if (!r) return;
+        mx.set((e.clientX - r.left) / r.width);
+        my.set((e.clientY - r.top) / r.height);
+      }}
+      className="grain relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#0E0F11] text-[#F8F7F4]"
+    >
+      <Ribbons />
+      <motion.div className="pointer-events-none absolute inset-0" style={{ background: bg }} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#0E0F11] to-transparent" />
+
 
       {/* Copy */}
       <div className="relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col justify-center px-5 pt-28 pb-10 sm:px-8">
@@ -295,5 +296,6 @@ export function Hero() {
         <TicketRail />
       </motion.div>
     </section>
+    </>
   );
 }
