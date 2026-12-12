@@ -2,6 +2,8 @@ from django.conf import settings
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.core.health import health
+
 api_v1 = [
     path("auth/", include("apps.accounts.urls_auth")),
     path("owner/", include("apps.tenants.urls")),
@@ -20,6 +22,7 @@ api_v1 = [
 
 urlpatterns = [
     path("api/v1/", include(api_v1)),
+    path("api/health", health),
 ]
 
 # The API map is for developers only: never published when DEBUG is off.

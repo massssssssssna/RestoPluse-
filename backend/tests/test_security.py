@@ -190,3 +190,16 @@ class RefreshRotationTests(ApiTestCase):
         old, _ = self._login()
         self.assertEqual(self._refresh(old[:-4] + "abcd").status_code, 401)
         self.assertEqual(self._refresh("garbage").status_code, 401)
+
+
+class OpsTests(ApiTestCase):
+    def test_health_check(self):
+        res = self.client.get("/api/health")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["checks"]["database"], "ok")
+
+    def test_request_id_header(self):
+        res = self.client.get("/api/v1/auth/me", HTTP_X_REQUEST_ID="abc123")
+        self.assertEqual(res["X-Request-ID"], "abc123")
+        res = self.client.get("/api/v1/auth/me", HTTP_X_REQUEST_ID="bad id; drop")
+        self.assertNotEqual(res["X-Request-ID"], "bad id; drop")

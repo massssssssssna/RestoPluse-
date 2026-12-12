@@ -64,6 +64,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "apps.core.logging.RequestLogMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -194,4 +195,9 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        # Our own JSON request line replaces Django's plain "Bad Request: ..." lines.
+        "django.request": {"level": "ERROR"},
+        "restopulse.requests": {"level": env("REQUEST_LOG_LEVEL", default="INFO"), "propagate": True},
+    },
 }
