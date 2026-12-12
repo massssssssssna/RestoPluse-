@@ -210,6 +210,15 @@ class FloorFlowTests(ApiTestCase):
         self.assertTrue(again.data["replayed"])
         self.assertEqual(first.data["id"], again.data["id"])
 
+    def test_waiter_list_shows_only_this_restaurants_active_waiters(self):
+        other = make_restaurant(slug="other")
+        res = self.waiter.get("/api/v1/waiters/")
+        self.assertEqual(res.status_code, 200)
+        names = sorted(w["name"] for w in res.data)
+        self.assertEqual(names, sorted([self.r["users"]["WAITER"].name, "Usman"]))
+        self.assertNotIn(str(other["users"]["WAITER"].id), [w["id"] for w in res.data])
+        self.assertEqual(self.kds.get("/api/v1/waiters/").status_code, 403)
+
 
 class AuditTrailTests(ApiTestCase):
     def setUp(self):

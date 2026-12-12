@@ -16,6 +16,7 @@ urlpatterns = [
     path("orders/<uuid:pk>/serve", v.OrderServeView.as_view()),
     path("orders/<uuid:pk>/move", v.OrderMoveView.as_view()),
     path("orders/<uuid:pk>/void", v.OrderVoidItemView.as_view()),
+    path("waiters/", v.WaiterListView.as_view()),
     path("waiters/handover", v.HandoverView.as_view()),
     path("kds/tickets", v.KitchenTicketsView.as_view()),
     path("refunds/", v.RefundListView.as_view()),

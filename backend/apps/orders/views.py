@@ -305,3 +305,15 @@ class HandoverView(APIView):
         if request.user.role == MANAGER and not d.get("from_waiter_id"):
             raise ValidationError({"from_waiter_id": "Pick whose tables to hand over."})
         return Response(floor.handover(request.user, d["to_waiter_id"], d.get("from_waiter_id")))
+
+
+class WaiterListView(APIView):
+    """GET /waiters/ — names of the active waiters on this restaurant (for handover and assigning)."""
+
+    permission_classes = [roles(WAITER, MANAGER, CASHIER)]
+
+    def get(self, request):
+        from apps.accounts.models import User
+
+        waiters = User.objects.filter(tenant=request.user.tenant, role=WAITER, is_active=True).order_by("name")
+        return Response([{"id": str(w.id), "name": w.name} for w in waiters])
