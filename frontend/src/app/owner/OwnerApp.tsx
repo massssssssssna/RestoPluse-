@@ -8,6 +8,7 @@ import {
   CalendarClock,
   CalendarPlus,
   ChevronRight,
+  Coins,
   History,
   KeyRound,
   LayoutDashboard,
@@ -36,9 +37,10 @@ import { platformMonthly } from "@/lib/mock/analytics";
 import type { DemoState } from "@/lib/mock/seed";
 import { demo, useDemo } from "@/lib/data";
 import { useSession } from "@/lib/useSession";
+import { Earnings } from "./Earnings";
 import type { TenantDTO, TenantStatus } from "@/lib/types/domain";
 
-type Key = "overview" | "tenants" | "audit";
+type Key = "overview" | "earnings" | "tenants" | "audit";
 
 const STATUS: Record<TenantStatus, { label: string; tone: BadgeTone; color: string }> = {
   ACTIVE: { label: "Active", tone: "green", color: "#3F6A4C" },
@@ -63,7 +65,7 @@ export function OwnerApp() {
   useEffect(() => {
     const h = window.location.hash.slice(1) as Key;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (["overview", "tenants", "audit"].includes(h)) setView(h);
+    if (["overview", "earnings", "tenants", "audit"].includes(h)) setView(h);
   }, []);
   const go = (k: Key) => {
     setView(k);
@@ -73,12 +75,14 @@ export function OwnerApp() {
   const expiring = s.tenants.filter((t) => t.status !== "SUSPENDED" && daysLeft(t, now) > 0 && daysLeft(t, now) <= 7).length;
   const nav: NavItem<Key>[] = [
     { key: "overview", label: "Platform overview", icon: LayoutDashboard, group: "Platform" },
+    { key: "earnings", label: "Earnings", icon: Coins, group: "Platform" },
     { key: "tenants", label: "Restaurants", icon: Building2, group: "Platform", badge: expiring ? <Badge tone="amber" className="h-[18px] px-1.5">{expiring}</Badge> : undefined },
     { key: "audit", label: "Audit log", icon: History, group: "Platform" },
   ];
 
   const titles: Record<Key, [string, string]> = {
     overview: ["Platform overview", "All client restaurants across cities"],
+    earnings: ["Restaurant earnings", "Daily and monthly sales and profit per restaurant, and the total"],
     tenants: ["Restaurants", "Provision, extend, suspend and inspect tenants"],
     audit: ["Platform audit log", "Append-only. Nothing here can be edited or deleted."],
   };
@@ -120,6 +124,7 @@ export function OwnerApp() {
       >
         <div key={view} className="animate-rise">
           {view === "overview" && <Overview s={s} now={now} {...actions} goTenants={() => go("tenants")} />}
+          {view === "earnings" && <Earnings s={s} now={now} onOpen={setInspect} />}
           {view === "tenants" && <Tenants s={s} now={now} {...actions} />}
           {view === "audit" && <Audit s={s} />}
         </div>
