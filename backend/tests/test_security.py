@@ -94,3 +94,35 @@ class PasswordRuleTests(ApiTestCase):
             "floor_id": str(self.r["table"].floor_id), "name": "T-09", "seats": 4,
             "kiosk_email": "t09@sg.pk", "kiosk_password": "11111111"}, format="json")
         self.assertEqual(res.status_code, 400)
+
+
+class BadInputTests(ApiTestCase):
+    """Garbage in query strings must return 400 with a message, never a 500."""
+
+    def setUp(self):
+        super().setUp()
+        self.r = make_restaurant()
+        self.manager = self.client_for(self.r["users"]["MANAGER"])
+
+    def test_bad_query_values_return_400(self):
+        urls = [
+            "/api/v1/orders/?limit=abc", "/api/v1/orders/?since=yesterday", "/api/v1/orders/?table=not-a-uuid",
+            "/api/v1/orders/?status=STOLEN", "/api/v1/refunds/?shift=x", "/api/v1/refunds/?reason=NOPE",
+            "/api/v1/analytics/kpis?range=abc", "/api/v1/analytics/revenue?range=99999d",
+            "/api/v1/analytics/revenue?from=2026-13-40&to=2026-12-01", "/api/v1/analytics/revenue?from=2026-12-10&to=2026-12-01",
+            "/api/v1/expenses/?from=12/01/2026", "/api/v1/inventory/ledger/?ingredient=1",
+            "/api/v1/dining/tables/?floor=abc", "/api/v1/menu/items/?category=abc",
+            "/api/v1/analytics/peak-hours?weekday=monday",
+        ]
+        for url in urls:
+            res = self.manager.get(url)
+            self.assertEqual(res.status_code, 400, f"{url} -> {res.status_code}")
+            self.assertIn("error", res.data)
+
+    def test_large_limit_is_clamped(self):
+        self.assertEqual(self.manager.get("/api/v1/orders/?limit=100000").status_code, 200)
+
+    def test_bad_opening_stock_is_400(self):
+        res = self.manager.post("/api/v1/inventory/ingredients/", {
+            "name": "Rice", "unit": "kg", "min_reorder_threshold": "2", "opening_stock": "lots"}, format="json")
+        self.assertEqual(res.status_code, 400)

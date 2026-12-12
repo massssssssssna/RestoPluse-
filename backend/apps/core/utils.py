@@ -6,6 +6,7 @@ from django.utils import timezone
 
 PKT = ZoneInfo("Asia/Karachi")
 ZERO = Decimal("0.00")
+MAX_RANGE_DAYS = 400
 
 
 def money(value) -> Decimal:
@@ -30,16 +31,27 @@ def pkt_day_start(day) -> datetime:
 
 def range_from_query(request, default_days=30):
     """Return (start, end, days) for ?range=today|7d|30d|90d or ?from=YYYY-MM-DD&to=YYYY-MM-DD (PKT)."""
-    rng = (request.query_params.get("range") or f"{default_days}d").lower()
+    from rest_framework.exceptions import ValidationError
+
+    from .params import date_param
+
+    p = request.query_params
+    rng = (p.get("range") or f"{default_days}d").lower()
     today = pkt_today()
-    if request.query_params.get("from") and request.query_params.get("to"):
-        start_day = datetime.strptime(request.query_params["from"], "%Y-%m-%d").date()
-        end_day = datetime.strptime(request.query_params["to"], "%Y-%m-%d").date()
+    if p.get("from") and p.get("to"):
+        start_day, end_day = date_param(p, "from"), date_param(p, "to")
+        if end_day < start_day:
+            raise ValidationError({"to": "The end date is before the start date."})
     elif rng == "today":
         start_day = end_day = today
     else:
-        days = int(rng.rstrip("d") or default_days)
+        try:
+            days = int(rng.rstrip("d") or default_days)
+        except ValueError:
+            raise ValidationError({"range": "Use today, 7d, 30d, 90d or 365d."})
         start_day, end_day = today - timedelta(days=days - 1), today
+    if not 1 <= (end_day - start_day).days + 1 <= MAX_RANGE_DAYS:
+        raise ValidationError({"range": f"Pick a range between 1 and {MAX_RANGE_DAYS} days."})
     start = pkt_day_start(start_day)
     end = pkt_day_start(end_day + timedelta(days=1))
     return start, end, (end_day - start_day).days + 1

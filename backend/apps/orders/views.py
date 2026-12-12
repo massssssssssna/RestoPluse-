@@ -1,12 +1,14 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.params import choice_param, datetime_param, int_param, uuid_param
 from apps.core.permissions import CASHIER, KDS, MANAGER, TABLE_CUSTOMER, WAITER, PerMethodRoles, roles
 
-from .models import LoyaltyCustomer, Order, RefundLedger
+from .models import REASONS, STATUSES, LoyaltyCustomer, Order, RefundLedger
 from .selectors import open_shift_for
 from .serializers import (
     AppendItemsSerializer, KdsOrderSerializer, KitchenActionSerializer, LoyaltySerializer, OrderCreateSerializer,
@@ -34,18 +36,21 @@ class OrderListCreateView(APIView):
     def get(self, request):
         qs, p = _orders(request.user), request.query_params
         if p.get("status"):
-            qs = qs.filter(status__in=p["status"].upper().split(","))
+            wanted = {s.strip() for s in p["status"].upper().split(",") if s.strip()}
+            if not wanted <= set(STATUSES):
+                raise ValidationError({"status": f"Use any of {', '.join(STATUSES)}."})
+            qs = qs.filter(status__in=wanted)
         if p.get("open") == "1":
             qs = qs.filter(status__in=OPEN)
         if p.get("mine") == "1":
             qs = qs.filter(Q(actor=request.user) | Q(actor_email_snapshot=request.user.email))
-        if p.get("table"):
-            qs = qs.filter(table_id=p["table"])
+        if table := uuid_param(p, "table"):
+            qs = qs.filter(table_id=table)
         if p.get("q"):
-            qs = qs.filter(order_number__icontains=p["q"].strip())
-        if p.get("since"):
-            qs = qs.filter(created_at__gte=p["since"])
-        limit = min(int(p.get("limit", 100)), 500)
+            qs = qs.filter(order_number__icontains=p["q"].strip()[:20])
+        if since := datetime_param(p, "since"):
+            qs = qs.filter(created_at__gte=since)
+        limit = int_param(p, "limit", 100, 1, 500)
         return Response(OrderSerializer(qs[:limit], many=True).data)
 
     def post(self, request):
@@ -155,10 +160,10 @@ class RefundListView(generics.ListAPIView):
         qs = RefundLedger.objects.filter(tenant=user.tenant)
         if user.role == CASHIER:
             qs = qs.filter(cashier=user)
-        if p.get("reason"):
-            qs = qs.filter(reason_category=p["reason"].upper())
-        if p.get("shift"):
-            qs = qs.filter(shift_id=p["shift"])
+        if reason := choice_param(p, "reason", set(REASONS)):
+            qs = qs.filter(reason_category=reason)
+        if shift := uuid_param(p, "shift"):
+            qs = qs.filter(shift_id=shift)
         return qs
 
 
@@ -209,7 +214,7 @@ class LoyaltyView(APIView):
     permission_classes = [roles(CASHIER, MANAGER)]
 
     def get(self, request):
-        phone = (request.query_params.get("phone") or "").strip()
+        phone = (request.query_params.get("phone") or "").strip()[:20]
         customer = LoyaltyCustomer.objects.filter(tenant=request.user.tenant, phone=phone).first()
         if not customer:
             return Response({"error": {"code": "NOT_FOUND", "message": "No loyalty customer with this phone."}}, status=404)

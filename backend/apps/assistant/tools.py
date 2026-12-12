@@ -70,7 +70,7 @@ def run_manager_tool(tenant, name, args):
         data = [
             {"order_number": o.order_number, "status": o.status, "source": o.source, "table": o.table_name_snapshot,
              "total_pkr": str(o.gross_total - o.discount), "taken_by": o.actor_name_snapshot, "created_at": o.created_at.isoformat()}
-            for o in Order.objects.filter(tenant=tenant).order_by("-created_at")[: int(args.get("limit", 10))]
+            for o in Order.objects.filter(tenant=tenant).order_by("-created_at")[: max(1, min(20, int(args.get("limit") or 10)))]
         ]
     else:
         raise ValueError(f"Unknown tool {name}")

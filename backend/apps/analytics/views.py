@@ -1,6 +1,7 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.params import int_param, uuid_param
 from apps.core.permissions import MANAGER, roles
 from apps.core.utils import range_from_query
 
@@ -40,13 +41,15 @@ class MenuMatrixView(_ManagerAnalytics):
 class RankedDishesView(_ManagerAnalytics):
     def compute(self, request, tenant, start, end):
         p = request.query_params
-        return menu.ranked_dishes(tenant, start, end, p.get("direction", "top"), int(p.get("limit", 10)),
+        direction = "bottom" if p.get("direction") == "bottom" else "top"
+        return menu.ranked_dishes(tenant, start, end, direction, int_param(p, "limit", 10, 1, 50),
                                   p.get("source"), p.get("category"))
 
 
 class PeakHoursView(_ManagerAnalytics):
     def compute(self, request, tenant, start, end):
-        return operations.peak_hours(tenant, start, end, request.query_params.get("weekday"))
+        weekday = int_param(request.query_params, "weekday", None, 1, 7)
+        return operations.peak_hours(tenant, start, end, weekday)
 
 
 class RefundReasonsView(_ManagerAnalytics):
@@ -58,7 +61,8 @@ class SalesVsExpensesView(_ManagerAnalytics):
     default_days = 90
 
     def compute(self, request, tenant, start, end):
-        return revenue.sales_vs_expenses(tenant, start, end, request.query_params.get("bucket", "week"))
+        bucket = "month" if request.query_params.get("bucket") == "month" else "week"
+        return revenue.sales_vs_expenses(tenant, start, end, bucket)
 
 
 class SentimentView(_ManagerAnalytics):
@@ -70,7 +74,8 @@ class ForecastView(APIView):
     permission_classes = [roles(MANAGER)]
 
     def get(self, request):
-        return Response({"data": operations.demand_forecast(request.user.tenant, request.query_params.get("ingredient"))})
+        ingredient = uuid_param(request.query_params, "ingredient")
+        return Response({"data": operations.demand_forecast(request.user.tenant, ingredient)})
 
 
 class InventoryAlertsView(APIView):

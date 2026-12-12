@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.core.params import uuid_param
 from apps.core.permissions import PLATFORM_OWNER, roles
 
 from . import services
@@ -90,7 +91,7 @@ class LifecycleView(generics.ListAPIView):
 
     def get_queryset(self):
         qs = TenantLifecycleLog.objects.all()
-        if tid := self.request.query_params.get("tenant"):
+        if tid := uuid_param(self.request.query_params, "tenant"):
             qs = qs.filter(tenant_id=tid)
         return qs
 

@@ -1,5 +1,6 @@
 from rest_framework import generics
 
+from apps.core.params import date_param
 from apps.core.permissions import MANAGER, roles
 from apps.core.utils import now
 
@@ -17,11 +18,11 @@ class ExpenseListCreateView(generics.ListCreateAPIView):
         p = self.request.query_params
         qs = ExpenseLedger.objects.filter(tenant=self.request.user.tenant)
         if p.get("category"):
-            qs = qs.filter(category=p["category"].upper())
-        if p.get("from"):
-            qs = qs.filter(expense_date__gte=p["from"])
-        if p.get("to"):
-            qs = qs.filter(expense_date__lte=p["to"])
+            qs = qs.filter(category=p["category"].upper()[:40])
+        if start := date_param(p, "from"):
+            qs = qs.filter(expense_date__gte=start)
+        if end := date_param(p, "to"):
+            qs = qs.filter(expense_date__lte=end)
         return qs
 
     def perform_create(self, serializer):

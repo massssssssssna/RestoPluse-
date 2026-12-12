@@ -1,6 +1,7 @@
 from rest_framework import generics
 
 from apps.audit.services import record_event
+from apps.core.params import uuid_param
 from apps.core.permissions import CASHIER, MANAGER, WAITER, PerMethodRoles
 
 from .models import MenuCategory, MenuItem
@@ -51,7 +52,7 @@ class MenuItemListCreateView(generics.ListCreateAPIView):
             qs = qs.prefetch_related("recipe__ingredient")
         else:
             qs = qs.filter(is_available=True)
-        if cat := self.request.query_params.get("category"):
+        if cat := uuid_param(self.request.query_params, "category"):
             qs = qs.filter(category_id=cat)
         return qs
 

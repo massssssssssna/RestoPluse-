@@ -2,6 +2,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.params import decimal_value, uuid_param
 from apps.core.permissions import MANAGER, roles
 
 from . import services
@@ -30,8 +31,8 @@ class IngredientListCreateView(generics.ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
         opening_cost = serializer.validated_data.pop("opening_unit_cost", 0)
         ing = serializer.save(tenant=request.user.tenant)
-        opening_qty = request.data.get("opening_stock")
-        if opening_qty and float(opening_qty) > 0:
+        opening_qty = decimal_value(request.data.get("opening_stock"), "opening_stock")
+        if opening_qty and opening_qty > 0:
             ing, _ = services.record_purchase(request.user, ing.id, opening_qty, opening_cost or 0, "Opening stock")
         return Response(IngredientSerializer(ing).data, status=status.HTTP_201_CREATED)
 
@@ -79,7 +80,7 @@ class StockLedgerView(generics.ListAPIView):
 
     def get_queryset(self):
         qs = StockLedger.objects.filter(tenant=self.request.user.tenant)
-        if ing := self.request.query_params.get("ingredient"):
+        if ing := uuid_param(self.request.query_params, "ingredient"):
             qs = qs.filter(ingredient_id=ing)
         if kind := self.request.query_params.get("type"):
             qs = qs.filter(movement_type=kind.upper())

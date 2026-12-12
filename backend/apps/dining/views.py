@@ -3,6 +3,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.params import uuid_param
 from apps.core.permissions import CASHIER, MANAGER, TABLE_CUSTOMER, WAITER, PerMethodRoles, roles
 
 from . import selectors, services
@@ -60,7 +61,7 @@ class TableListCreateView(APIView):
     def get(self, request):
         tenant = request.user.tenant
         qs = DiningTable.objects.filter(tenant=tenant, is_active=True).select_related("floor", "kiosk_user")
-        if floor := request.query_params.get("floor"):
+        if floor := uuid_param(request.query_params, "floor"):
             qs = qs.filter(floor_id=floor)
         return Response(DiningTableSerializer(qs, many=True, context=table_context(tenant)).data)
 
@@ -113,7 +114,9 @@ class TableRequestListCreateView(APIView):
             return Response({"error": {"code": "VALIDATION_ERROR", "message": "kind must be CALL_WAITER or REQUEST_BILL"}}, status=400)
         table = None
         if request.user.role == WAITER:
-            table = get_object_or_404(DiningTable, pk=request.data.get("table_id"), tenant=request.user.tenant, is_active=True)
+            table = get_object_or_404(
+                DiningTable, pk=uuid_param(request.data, "table_id"), tenant=request.user.tenant, is_active=True
+            )
         req = services.open_table_request(request.user, kind, table)
         return Response(TableRequestSerializer(req).data, status=status.HTTP_201_CREATED)
 
