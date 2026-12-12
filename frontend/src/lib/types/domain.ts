@@ -235,6 +235,20 @@ export interface OrderSnapshotDTO {
   balance_due_pkr?: string;
   cancelled_at?: string | null;
   payment_method?: string | null;
+  /** Table iPad only: smart time estimate learned from this restaurant's own history. */
+  eta?: OrderEtaDTO | null;
+}
+
+/** When a table's food will be ready, picked up by the waiter, and at the table (ISO times). */
+export interface OrderEtaDTO {
+  ready_by: string;
+  ready_low: string;
+  ready_high: string;
+  pickup_by: string;
+  at_table_by: string;
+  at_table_high: string;
+  queue_ahead: number;
+  basis: string;
 }
 
 export interface CashierShiftDTO {
