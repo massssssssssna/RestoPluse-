@@ -44,3 +44,29 @@ class CookieCsrfTests(ApiTestCase):
     def test_extra_trusted_origin(self):
         res = self._order(HTTP_ORIGIN="https://pos.savorygrill.pk")
         self.assertEqual(res.status_code, 201)
+
+
+class LockoutTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        make_restaurant()
+
+    def _login(self, password, ip="10.0.0.1"):
+        return APIClient(REMOTE_ADDR=ip).post(
+            "/api/v1/auth/login", {"email": "waiter@sg.pk", "password": password}, format="json"
+        )
+
+    def test_account_locks_after_ten_failures_from_many_ips(self):
+        for i in range(10):
+            self.assertEqual(self._login("wrong-pass", ip=f"10.0.1.{i}").status_code, 401)
+        res = self._login(PASSWORD, ip="10.0.2.1")
+        self.assertEqual(res.status_code, 429)
+        self.assertEqual(res.data["error"]["code"], "ACCOUNT_LOCKED")
+
+    def test_success_clears_the_counter(self):
+        for _ in range(5):
+            self._login("wrong-pass")
+        self.assertEqual(self._login(PASSWORD).status_code, 200)
+        for _ in range(5):
+            self._login("wrong-pass")
+        self.assertEqual(self._login(PASSWORD).status_code, 200)

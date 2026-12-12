@@ -121,7 +121,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_CLASSES": [],
-    "DEFAULT_THROTTLE_RATES": {"login": "20/min", "public_review": "30/min", "assistant": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "20/min", "refresh": "60/min", "public_review": "30/min", "assistant": "30/min"},
 }
 
 SIMPLE_JWT = {

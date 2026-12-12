@@ -12,6 +12,7 @@ from apps.core.authentication import enforce_tenant_access
 from apps.core.csrf import enforce_same_origin
 from apps.core.db import rls_bypass
 
+from . import lockout
 from .models import User
 from .serializers import LoginSerializer, session_payload
 from .tokens import clear_auth_cookies, issue_tokens, set_auth_cookies
@@ -41,15 +42,22 @@ class LoginView(APIView):
         data.is_valid(raise_exception=True)
         email = data.validated_data["email"].lower()
         password = data.validated_data["password"]
+        if lockout.is_locked(email):
+            return Response(
+                {"error": {"code": "ACCOUNT_LOCKED", "message": "Too many wrong passwords. Try again in 15 minutes."}},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
         with rls_bypass():
             user = User.objects.select_related("tenant", "table", "table__floor").filter(email=email).first()
             if user is None:
                 check_password(password, DUMMY_HASH)  # same timing as a real check
             if user is None or not user.check_password(password) or not user.is_active:
+                lockout.record_failure(email)
                 return Response(
                     {"error": {"code": "INVALID_CREDENTIALS", "message": "Email or password is incorrect."}},
                     status=status.HTTP_401_UNAUTHORIZED,
                 )
+            lockout.clear(email)
             enforce_tenant_access(user)
             return _login_response(user)
 
@@ -57,6 +65,8 @@ class LoginView(APIView):
 class RefreshView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "refresh"
 
     def post(self, request):
         raw = request.data.get("refresh")
