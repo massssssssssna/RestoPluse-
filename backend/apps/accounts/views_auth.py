@@ -1,18 +1,20 @@
 from django.conf import settings
+from django.db import transaction
 from django.contrib.auth.hashers import check_password
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.exceptions import TokenBackendError, TokenError
+from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.authentication import enforce_tenant_access
 from apps.core.csrf import enforce_same_origin
 from apps.core.db import rls_bypass
 
-from . import lockout
+from . import lockout, rotation
 from .models import User
 from .serializers import LoginSerializer, session_payload
 from .tokens import clear_auth_cookies, issue_tokens, set_auth_cookies
@@ -73,14 +75,24 @@ class RefreshView(APIView):
         if not raw:
             enforce_same_origin(request)
             raw = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+        invalid = Response({"error": {"code": "INVALID_REFRESH", "message": "Please sign in again."}}, status=401)
         try:
-            token = RefreshToken(raw)
-        except (TokenError, TypeError):
-            return Response({"error": {"code": "INVALID_REFRESH", "message": "Please sign in again."}}, status=401)
-        with rls_bypass():
+            token_backend.decode(str(raw), verify=True)  # signature + expiry (blacklist is checked below)
+            token = RefreshToken(raw, verify=False)
+            token.verify_token_type()
+        except (TokenError, TokenBackendError, TypeError):
+            return invalid
+        with rls_bypass(), transaction.atomic():
             user = User.objects.select_related("tenant", "table", "table__floor").filter(id=token["user_id"]).first()
             if not user or not user.is_active or user.token_version != token.get("tv", 0):
-                return Response({"error": {"code": "INVALID_REFRESH", "message": "Please sign in again."}}, status=401)
+                return invalid
+            outcome = rotation.consume(token, user)
+            if outcome == rotation.REUSED:
+                # A refresh token that was already swapped came back: someone may have stolen it.
+                # Sign this account out everywhere.
+                user.invalidate_sessions()
+                user.save(update_fields=["token_version"])
+                return invalid
             enforce_tenant_access(user)
             return _login_response(user)
 
@@ -91,6 +103,9 @@ class LogoutView(APIView):
     def post(self, request):
         user = request.user
         with rls_bypass():
+            raw = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+            if raw:
+                rotation.revoke(raw)
             user.invalidate_sessions()
             user.save(update_fields=["token_version"])
         response = Response(status=status.HTTP_204_NO_CONTENT)

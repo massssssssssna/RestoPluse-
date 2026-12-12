@@ -141,3 +141,52 @@ class HeaderTests(ApiTestCase):
         self.assertEqual(res["X-Frame-Options"], "DENY")
         self.assertEqual(res["X-Content-Type-Options"], "nosniff")
         self.assertEqual(res["Referrer-Policy"], "same-origin")
+
+
+class RefreshRotationTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        make_restaurant()
+
+    def _login(self):
+        res = APIClient().post("/api/v1/auth/login", {"email": "waiter@sg.pk", "password": PASSWORD}, format="json")
+        return res.data["refresh"], res.data["access"]
+
+    def _refresh(self, token):
+        return APIClient().post("/api/v1/auth/refresh", {"refresh": token}, format="json")
+
+    def test_refresh_returns_a_new_pair(self):
+        old, _ = self._login()
+        res = self._refresh(old)
+        self.assertEqual(res.status_code, 200)
+        self.assertNotEqual(res.data["refresh"], old)
+
+    def test_two_tabs_refreshing_together_both_work(self):
+        old, _ = self._login()
+        self.assertEqual(self._refresh(old).status_code, 200)
+        self.assertEqual(self._refresh(old).status_code, 200)  # inside the grace window
+
+    def test_reused_refresh_token_signs_out_everywhere(self):
+        from unittest import mock
+        from datetime import timedelta
+
+        old, access = self._login()
+        fresh = self._refresh(old).data["refresh"]
+        with mock.patch("apps.accounts.rotation.GRACE_WINDOW", timedelta(seconds=-1)):
+            self.assertEqual(self._refresh(old).status_code, 401)  # stolen copy replayed
+        self.assertEqual(self._refresh(fresh).status_code, 401)  # real user is signed out too
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.assertEqual(client.get("/api/v1/auth/me").status_code, 401)
+
+    def test_logout_revokes_refresh_cookie(self):
+        browser = APIClient()
+        browser.post("/api/v1/auth/login", {"email": "waiter@sg.pk", "password": PASSWORD}, format="json")
+        old = browser.cookies["rp_refresh"].value
+        self.assertEqual(browser.post("/api/v1/auth/logout").status_code, 204)
+        self.assertEqual(self._refresh(old).status_code, 401)
+
+    def test_forged_refresh_is_refused(self):
+        old, _ = self._login()
+        self.assertEqual(self._refresh(old[:-4] + "abcd").status_code, 401)
+        self.assertEqual(self._refresh("garbage").status_code, 401)
