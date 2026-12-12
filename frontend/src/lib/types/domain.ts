@@ -261,6 +261,8 @@ export interface RefundLedgerEntryDTO {
   refund_amount_pkr: string;
   cashier_name_snapshot: string;
   shift_id: string;
+  /** Shift name frozen at refund time (live API). */
+  shift_label_snapshot?: string;
   created_at: string;
 }
 
