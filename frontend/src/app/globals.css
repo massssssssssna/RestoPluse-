@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+:root {
+  /* Warm Slate & Culinary Ink — Official RestoPulse+ Design Tokens */
+  --rp-canvas: #F8F7F4;
+  --rp-surface: #FFFFFF;
+  --rp-surface-subtle: #F3F1EC;
+  --rp-border: #E2DED6;
+  --rp-border-strong: #C9C3B8;
+
+  --rp-ink: #161618;
+  --rp-ink-secondary: #4B4A46;
+  --rp-ink-muted: #76746E;
+
+  --rp-accent: #9A4A2C;
+  --rp-accent-hover: #7C3A22;
+  --rp-accent-soft: #F6EEE8;
+  --rp-accent-border: #D9B6A3;
+
+  --rp-green: #3F6A4C;
+  --rp-green-soft: #EDF1EB;
+  --rp-green-border: #C3D2C5;
+
+  --rp-amber: #8F6624;
+  --rp-amber-soft: #F7F1E3;
+  --rp-amber-border: #E2D1A9;
+
+  --rp-red: #9E3B31;
+  --rp-red-soft: #F7ECE9;
+  --rp-red-border: #E4C4BE;
+
+  --rp-blue: #4E6278;
+  --rp-blue-soft: #EDF0F3;
+  --rp-blue-border: #C8D1DB;
+
+  /* EXCLUSIVE to /kitchen Wall-LCD Dark KDS */
+  --rp-kds-bg: #141311;
+  --rp-kds-card: #1E1C19;
+  --rp-kds-border: #2E2B27;
+}
+
+@theme inline {
+  --color-canvas: var(--rp-canvas);
+  --color-surface: var(--rp-surface);
+  --color-surface-subtle: var(--rp-surface-subtle);
+  --color-hairline: var(--rp-border);
+  --color-hairline-strong: var(--rp-border-strong);
+
+  --color-ink: var(--rp-ink);
+  --color-ink-secondary: var(--rp-ink-secondary);
+  --color-ink-muted: var(--rp-ink-muted);
+
+  --color-accent: var(--rp-accent);
+  --color-accent-hover: var(--rp-accent-hover);
+  --color-accent-soft: var(--rp-accent-soft);
+
+  --color-status-green: var(--rp-green);
+  --color-status-amber: var(--rp-amber);
+  --color-status-red: var(--rp-red);
+  --color-status-blue: var(--rp-blue);
+
+  --color-kds-bg: var(--rp-kds-bg);
+  --color-kds-card: var(--rp-kds-card);
+  --color-kds-border: var(--rp-kds-border);
+
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+
+  --animate-rise: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade: fade 0.5s ease-out both;
+  --animate-ticker: ticker 38s linear infinite;
+  --animate-pulse-dot: pulse-dot 1.8s ease-in-out infinite;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes ticker {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+  }
+}
+
+html,
+body {
+  background-color: var(--rp-canvas);
+  color: var(--rp-ink);
+  font-family: "Inter Variable", system-ui, -apple-system, sans-serif;
+}
+
+.font-display {
+  font-family: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+.font-serif-display {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Hatched fill used on bars and empty cells (inspired by print ledgers) */
+.hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(22, 22, 24, 0.09) 0 1px,
+    transparent 1px 6px
+  );
+}
+.hatch-accent {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(154, 74, 44, 0.28) 0 1px,
+    transparent 1px 6px
+  );
+}
+
+/* Paper grain for the landing page */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-border-strong) transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+::selection {
+  background: #E6D3C6;
+  color: #161618;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.tabular-nums-mono {
+  font-family: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thermal Printer Support (76mm Receipt & 52mm QR Slip) */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .thermal-receipt-76mm {
+    width: 76mm !important;
+    margin: 0 auto !important;
+    padding: 2mm !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .thermal-qr-52mm {
+    width: 52mm !important;
+    margin: 0 auto !important;
+  }
+}
+
+@keyframes slide-in {
+  from { transform: translateX(32px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.select-chevron {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2376746E' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+}
+
+@keyframes sway {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1); }
+  50% { transform: translate3d(-18px, 10px, 0) scaleY(1.04); }
+}
+
+@keyframes wave {
+  0%, 100% { height: 6px; }
+  50% { height: 44px; }
+}
+
+@keyframes ticket-in {
+  0% { transform: translateY(-12px) scale(0.98); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes toast-in {
+  from { transform: translateY(-16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media print {
+  body:has(.print-area) * {
+    visibility: hidden;
+  }
+  body:has(.print-area) .print-area,
+  body:has(.print-area) .print-area * {
+    visibility: visible;
+  }
+  body:has(.print-area) .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+  }
+}
+
+/* Grid children never force the page wider than the viewport (charts, tables). */
+@layer base {
+  .grid > * { min-width: 0; }
+}
