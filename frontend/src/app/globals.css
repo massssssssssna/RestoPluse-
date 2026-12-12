@@ -177,18 +177,6 @@ body {
     display: none !important;
   }
 
-  .thermal-receipt-76mm {
-    width: 76mm !important;
-    margin: 0 auto !important;
-    padding: 2mm !important;
-    box-shadow: none !important;
-    border: none !important;
-  }
-
-  .thermal-qr-52mm {
-    width: 52mm !important;
-    margin: 0 auto !important;
-  }
 }
 
 @keyframes slide-in {
@@ -225,17 +213,15 @@ body {
   to { transform: translateY(0); opacity: 1; }
 }
 
+/* Receipt printing: only the copy placed under <body> prints, at thermal-roll width. */
+.receipt-print-root { display: none; }
 @media print {
-  body:has(.print-area) * {
-    visibility: hidden;
-  }
-  body:has(.print-area) .print-area,
-  body:has(.print-area) .print-area * {
-    visibility: visible;
-  }
-  body:has(.print-area) .print-area {
-    position: absolute;
-    inset: 0 auto auto 0;
+  @page { size: 80mm auto; margin: 3mm 4mm; }
+  body:has(.receipt-print-root) > *:not(.receipt-print-root) { display: none !important; }
+  body:has(.receipt-print-root) .receipt-print-root { display: block; }
+  .receipt-print-root, .receipt-print-root * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 

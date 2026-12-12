@@ -39,7 +39,7 @@ import type { OrderSnapshotDTO, RefundReasonCategory } from "@/lib/types/domain"
 /** The signed-in cashier (name/email come from the session, never hard-coded). */
 function useMe() {
   const me = useSession();
-  return { name: me?.name ?? "", email: me?.email ?? "" };
+  return { name: me?.name ?? "", email: me?.email ?? "", restaurant: me?.tenant_name ?? "", city: me?.tenant_city ?? "" };
 }
 
 const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
@@ -444,7 +444,7 @@ export function CashierApp() {
         open={!!receiptOrder}
         onClose={() => setReceipt(null)}
         title={`Receipt #${receiptOrder?.order_number ?? ""}`}
-        subtitle="76 mm thermal receipt with a 52 mm single-use review QR."
+        subtitle="76 mm thermal receipt with the single-use review QR. Print it, or choose Save as PDF."
         width={460}
         footer={
           <>
@@ -456,7 +456,7 @@ export function CashierApp() {
           </>
         }
       >
-        <div className="rounded-lg bg-surface-subtle py-6">{receiptOrder && <ThermalReceipt order={receiptOrder} origin={origin} cash={receipt?.cash} />}</div>
+        <div className="rounded-lg bg-surface-subtle py-6">{receiptOrder && <ThermalReceipt order={receiptOrder} origin={origin} cash={receipt?.cash} restaurant={{ name: ME.restaurant, city: ME.city }} />}</div>
       </Modal>
 
       <RefundModal order={refundFor} onClose={() => setRefundFor(null)} />
