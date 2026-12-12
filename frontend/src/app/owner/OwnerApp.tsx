@@ -1,5 +1,6 @@
 "use client";
 
+import { CityCombobox } from "@/components/ui/CityCombobox";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -600,9 +601,7 @@ function CreateTenant({ open, onClose, now }: { open: boolean; onClose: () => vo
           <Field label="Business name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Mandi House" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="City">
-              <Select value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })}>
-                {["Islamabad", "Lahore", "Karachi", "Rawalpindi", "Gujrat", "Faisalabad", "Multan", "Peshawar", "Murree"].map((c) => <option key={c}>{c}</option>)}
-              </Select>
+              <CityCombobox value={f.city} onChange={(city) => setF({ ...f, city })} />
             </Field>
             <Field label="Type">
               <Select value={f.business_type} onChange={(e) => setF({ ...f, business_type: e.target.value })}>
