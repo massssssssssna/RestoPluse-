@@ -4,6 +4,7 @@ from . import views as v
 
 urlpatterns = [
     path("summary", v.PlatformSummaryView.as_view()),
+    path("earnings", v.EarningsView.as_view()),
     path("tenants/", v.TenantListCreateView.as_view()),
     path("tenants/<uuid:pk>/", v.TenantDetailView.as_view()),
     path("tenants/<uuid:pk>/extend", v.TenantExtendView.as_view()),

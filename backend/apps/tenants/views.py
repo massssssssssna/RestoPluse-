@@ -129,3 +129,18 @@ class PlatformSummaryView(APIView):
                 for t in upcoming
             ],
         })
+
+
+class EarningsView(APIView):
+    """GET /api/v1/owner/earnings?range=30d (or from/to) — net sales and profit per restaurant, per day and
+    month, with the platform total. Read-only money summary; no order details leave a restaurant."""
+
+    permission_classes = [OwnerOnly]
+
+    def get(self, request):
+        from apps.analytics.services.profit import owner_earnings
+        from apps.core.utils import range_from_query
+
+        start, end, days = range_from_query(request, 30)
+        tenants = list(Tenant.objects.all().order_by("name"))
+        return Response({"range": {"from": start, "to": end, "days": days}, "data": owner_earnings(tenants, start, end)})
