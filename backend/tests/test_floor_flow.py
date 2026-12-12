@@ -209,3 +209,35 @@ class FloorFlowTests(ApiTestCase):
         self.assertEqual((first.status_code, again.status_code), (201, 200))
         self.assertTrue(again.data["replayed"])
         self.assertEqual(first.data["id"], again.data["id"])
+
+
+class AuditTrailTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.r = make_restaurant()
+        self.manager = self.client_for(self.r["users"]["MANAGER"])
+
+    def _actions(self):
+        return [e["action"] for e in self.manager.get("/api/v1/audit/").data["results"]]
+
+    def test_logins_and_lockouts_are_audited(self):
+        from rest_framework.test import APIClient
+
+        for _ in range(5):
+            APIClient().post("/api/v1/auth/login", {"email": "waiter@sg.pk", "password": "Wrong-pass-1"}, format="json")
+        actions = self._actions()
+        self.assertIn("LOGIN", actions)
+        self.assertIn("LOGIN_FAILURES", actions)
+
+    def test_big_discount_and_shift_difference_are_audited(self):
+        cashier = self.client_for(self.r["users"]["CASHIER"])
+        cashier.post("/api/v1/shifts/open", {"shift_label": "Evening", "opening_float_pkr": "1000"}, format="json")
+        body = {"order_type": "TAKEAWAY", "items": [{"menu_item_id": str(self.r["karahi"].id), "qty": 1}]}
+        order = cashier.post("/api/v1/orders/", body, format="json").data
+        cashier.post(f"/api/v1/orders/{order['id']}/pay", {"method": "CASH", "discount_pkr": "300"}, format="json",
+                     HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+        shift = cashier.post("/api/v1/shifts/close", {"closing_cash_counted_pkr": "2100"}, format="json").data
+        self.assertEqual(shift["cash_difference_pkr"], "-50.00")  # 1000 float + 1150 cash expected
+        actions = self._actions()
+        self.assertIn("DISCOUNT_GIVEN", actions)
+        self.assertIn("SHIFT_CLOSED", actions)

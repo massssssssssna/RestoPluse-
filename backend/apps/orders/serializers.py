@@ -197,13 +197,14 @@ class ShiftSerializer(serializers.ModelSerializer):
     refunds_total_pkr = serializers.SerializerMethodField()
     refund_count = serializers.SerializerMethodField()
     net_expected_pkr = serializers.SerializerMethodField()
+    cash_difference_pkr = serializers.SerializerMethodField()
 
     class Meta:
         model = CashierShift
         fields = [
             "id", "cashier_name_snapshot", "cashier_email_snapshot", "shift_label", "opened_at", "closed_at",
             "opening_float_pkr", "gross_collected_pkr", "cash_collected_pkr", "card_collected_pkr",
-            "refunds_total_pkr", "refund_count", "net_expected_pkr", "closing_cash_counted",
+            "refunds_total_pkr", "refund_count", "net_expected_pkr", "closing_cash_counted", "cash_difference_pkr",
         ]
 
     def _t(self, obj):
@@ -234,6 +235,12 @@ class ShiftSerializer(serializers.ModelSerializer):
 
     def get_net_expected_pkr(self, o):
         return pkr(self._t(o)["net_expected_cash"])
+
+    def get_cash_difference_pkr(self, o):
+        """Counted minus expected: negative means cash is missing from the drawer."""
+        if o.closing_cash_counted is None:
+            return None
+        return pkr(o.closing_cash_counted - self._t(o)["net_expected_cash"])
 
 
 class ShiftOpenSerializer(serializers.Serializer):

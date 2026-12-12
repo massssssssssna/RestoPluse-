@@ -10,6 +10,7 @@ from rest_framework_simplejwt.exceptions import TokenBackendError, TokenError
 from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.audit.services import record_event
 from apps.core.authentication import enforce_tenant_access
 from apps.core.csrf import enforce_same_origin
 from apps.core.db import rls_bypass
@@ -18,6 +19,10 @@ from . import lockout, rotation
 from .models import User
 from .serializers import LoginSerializer, session_payload
 from .tokens import clear_auth_cookies, issue_tokens, set_auth_cookies
+
+def _ip(request):
+    return request.META.get("REMOTE_ADDR", "unknown")
+
 
 DUMMY_HASH = "pbkdf2_sha256$1000000$x$Zm9v"
 
@@ -54,13 +59,17 @@ class LoginView(APIView):
             if user is None:
                 check_password(password, DUMMY_HASH)  # same timing as a real check
             if user is None or not user.check_password(password) or not user.is_active:
-                lockout.record_failure(email)
+                failures = lockout.record_failure(email)
+                if user is not None and failures in (5, lockout.MAX_FAILURES):
+                    action = "ACCOUNT_LOCKED" if failures >= lockout.MAX_FAILURES else "LOGIN_FAILURES"
+                    record_event(user, action, f"{failures} wrong passwords for {email} · last from {_ip(request)}")
                 return Response(
                     {"error": {"code": "INVALID_CREDENTIALS", "message": "Email or password is incorrect."}},
                     status=status.HTTP_401_UNAUTHORIZED,
                 )
             lockout.clear(email)
             enforce_tenant_access(user)
+            record_event(user, "LOGIN", f"{user.role.title()} signed in from {_ip(request)}")
             return _login_response(user)
 
 
@@ -92,6 +101,8 @@ class RefreshView(APIView):
                 # Sign this account out everywhere.
                 user.invalidate_sessions()
                 user.save(update_fields=["token_version"])
+                record_event(user, "SESSION_REUSE_DETECTED",
+                             f"An old refresh token was replayed from {_ip(request)}; every session was signed out.")
                 return invalid
             enforce_tenant_access(user)
             return _login_response(user)

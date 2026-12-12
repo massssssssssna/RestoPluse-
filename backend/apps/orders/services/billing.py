@@ -36,7 +36,12 @@ def close_shift(cashier, counted=None):
     shift.save(update_fields=["closed_at", "closing_cash_counted"])
     from apps.audit.services import record_event
 
-    record_event(cashier, "SHIFT_CLOSED", f"{shift.shift_label} · counted PKR {shift.closing_cash_counted or '-'}")
+    from ..selectors import shift_totals
+
+    expected = shift_totals(shift)["net_expected_cash"]
+    diff = "" if shift.closing_cash_counted is None else f" · difference PKR {shift.closing_cash_counted - expected}"
+    record_event(cashier, "SHIFT_CLOSED",
+                 f"{shift.shift_label} · expected PKR {expected} · counted PKR {shift.closing_cash_counted or '-'}{diff}")
     return shift
 
 
@@ -125,6 +130,11 @@ def pay(cashier, order_id, data, idempotency_key):
         order.payment_method = methods.pop() if len(methods) == 1 else "SPLIT"
         fields += ["status", "paid_at", "cashier", "cashier_name_snapshot", "shift", "payment_method"]
     order.save(update_fields=fields)
+    if first and order.discount > 0 and order.discount * 10 > order.gross_total:
+        from apps.audit.services import record_event
+
+        record_event(cashier, "DISCOUNT_GIVEN",
+                     f"{order.order_number} · PKR {order.discount} off PKR {order.gross_total} (incl. {redeemed} loyalty points)")
     if fully_paid:
         if order.table_id:
             TableRequest.objects.filter(table_id=order.table_id, kind="REQUEST_BILL", resolved=False).update(
