@@ -1,0 +1,58 @@
+"""Endpoints for the table-mounted iPad (TABLE_CUSTOMER role only)."""
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core.permissions import TABLE_CUSTOMER, roles
+from apps.menu.models import MenuItem
+from apps.menu.serializers import MenuItemPublicSerializer
+from apps.orders.models import Order
+from apps.orders.serializers import OrderSerializer
+
+KioskOnly = roles(TABLE_CUSTOMER)
+
+
+class KioskSessionView(APIView):
+    """GET /api/v1/table/session — TableKioskSessionDTO."""
+
+    permission_classes = [KioskOnly]
+
+    def get(self, request):
+        user, table = request.user, request.user.table
+        active = (
+            Order.objects.filter(table=table, status__in=["PENDING", "PREPARING", "READY"]).order_by("-created_at").first()
+        )
+        return Response({
+            "tenant_id": str(user.tenant_id),
+            "restaurant_name": user.tenant.name,
+            "city": user.tenant.city,
+            "floor_id": str(table.floor_id),
+            "floor_name": table.floor.name,
+            "table_id": str(table.id),
+            "table_name": table.name,
+            "seats": table.seats,
+            "active_order_id": str(active.id) if active else None,
+            "active_order_status": active.status if active else None,
+        })
+
+
+class KioskMenuView(APIView):
+    """GET /api/v1/table/menu — available dishes with PKR prices and trending badges."""
+
+    permission_classes = [KioskOnly]
+
+    def get(self, request):
+        items = MenuItem.objects.filter(tenant=request.user.tenant, is_active=True, is_available=True).select_related("category")
+        return Response(MenuItemPublicSerializer(items, many=True).data)
+
+
+class KioskOrdersView(APIView):
+    """GET /api/v1/table/orders — this table's open orders (live tracker)."""
+
+    permission_classes = [KioskOnly]
+
+    def get(self, request):
+        orders = (
+            Order.objects.filter(table=request.user.table, status__in=["PENDING", "PREPARING", "READY"])
+            .prefetch_related("items").order_by("created_at")
+        )
+        return Response(OrderSerializer(orders, many=True).data)
