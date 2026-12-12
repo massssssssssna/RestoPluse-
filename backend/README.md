@@ -86,7 +86,7 @@ Tests: `python manage.py test tests`. The DB role needs `CREATEDB` (the setup sc
 ## AI (Claude)
 
 - Settings are in `.env`: `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` for a gateway such as FableAI, or `ANTHROPIC_API_KEY` for Anthropic directly.
-- The model is `AI_MODEL`. It defaults to `claude-haiku-4-5-20251001`, the cheapest model on FableAI's price list.
+- The model is `AI_MODEL` (default `claude-sonnet-5-5`; any Claude id your key or gateway serves). `AI_EFFORT=low` keeps chat and voice answers quick.
 - `POST /api/v1/assistant/chat {message, history?, voice?}` runs a manual tool-use loop (`assistant/service.py`). Claude can only call read-only tools (`assistant/tools.py`), and every number comes from Python.
 - Review sentiment (`reviews/sentiment.py`) uses the same model. If no key is set, it falls back to star-based rules, so a guest can always submit.
 - Voice: `POST /api/v1/assistant/voice-token` returns a LiveKit room token. The speech worker lives in `voice_worker/` (Silero VAD → Deepgram STT → the same Django assistant → Cartesia TTS). Run it next to Django:

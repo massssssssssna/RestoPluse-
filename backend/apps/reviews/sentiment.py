@@ -41,7 +41,7 @@ def analyse_review(restaurant, stars, comment, aspects, dishes):
     try:
         response = get_client().with_options(timeout=20.0).messages.create(
             model=settings.AI_MODEL,
-            max_tokens=600,
+            max_tokens=1500,  # room for the model to think before the JSON
             messages=[{"role": "user", "content": PROMPT.format(
                 restaurant=restaurant, stars=stars, aspects=json.dumps(aspects),
                 dishes=json.dumps([{"name": d["name"], "rating": d["rating"]} for d in dishes]), comment=comment[:1800],

@@ -17,8 +17,9 @@ env = environ.Env(
     ANTHROPIC_API_KEY=(str, ""),
     ANTHROPIC_AUTH_TOKEN=(str, ""),
     ANTHROPIC_BASE_URL=(str, ""),
-    AI_MODEL=(str, "claude-haiku-4-5-20251001"),
-    AI_MAX_TOKENS=(int, 2048),
+    AI_MODEL=(str, "claude-sonnet-5-5"),
+    AI_MAX_TOKENS=(int, 4096),
+    AI_EFFORT=(str, "low"),
     JWT_ACCESS_MINUTES=(int, 60),
     JWT_REFRESH_DAYS=(int, 7),
     COOKIE_SECURE=(bool, False),
@@ -135,7 +136,7 @@ CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 # Extra origins allowed to send cookie-authenticated writes (see apps/core/csrf.py).
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 CORS_ALLOW_CREDENTIALS = True
-from corsheaders.defaults import default_headers  # noqa: E402
+from corsheaders.defaults import default_headers
 
 CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key")
 
@@ -186,6 +187,8 @@ ANTHROPIC_AUTH_TOKEN = env("ANTHROPIC_AUTH_TOKEN")
 ANTHROPIC_BASE_URL = env("ANTHROPIC_BASE_URL")
 AI_MODEL = env("AI_MODEL")
 AI_MAX_TOKENS = env("AI_MAX_TOKENS")
+# low = quick, cheap answers (good for chat and voice). Set empty to let the model pick (slower).
+AI_EFFORT = env("AI_EFFORT")
 REVIEW_TOKEN_DAYS = env("REVIEW_TOKEN_DAYS")
 LIVEKIT_URL = env("LIVEKIT_URL", default="")
 LIVEKIT_API_KEY = env("LIVEKIT_API_KEY", default="")
