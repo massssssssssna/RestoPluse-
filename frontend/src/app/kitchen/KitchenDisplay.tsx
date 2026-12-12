@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   BellOff,
+  Ban,
   ChefHat,
   Expand,
   LogOut,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { LogoMark } from "@/components/brand/Logo";
 import { Segmented } from "@/components/ui/Segmented";
+import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { cn } from "@/lib/cn";
 import { formatElapsedMMSS } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
@@ -32,7 +34,9 @@ interface KdsTicket {
   status: "PENDING" | "PREPARING" | "READY";
   where: string;
   actor: string;
-  items: { id: string; name: string; qty: number; notes?: string }[];
+  items: { id: string; name: string; qty: number; notes?: string; voided: boolean }[];
+  /** The waiter who carries it out (shown so the pass calls the right person). */
+  server: string | null;
   created_at: string;
   preparing_at?: string | null;
   ready_at?: string | null;
@@ -47,7 +51,8 @@ function toKds(o: OrderSnapshotDTO): KdsTicket {
     status: o.status as KdsTicket["status"],
     where: o.table_name_snapshot ? `${o.floor_name_snapshot} · ${o.table_name_snapshot}` : "Takeaway",
     actor: o.actor_name_snapshot,
-    items: o.items.map((i) => ({ id: i.id, name: i.item_name_snapshot, qty: i.qty, notes: i.notes })),
+    items: o.items.map((i) => ({ id: i.id, name: i.item_name_snapshot, qty: i.qty, notes: i.notes, voided: Boolean(i.voided || i.voided_at) })),
+    server: o.server_name_snapshot ?? null,
     created_at: o.created_at,
     preparing_at: o.preparing_at,
     ready_at: o.ready_at,
@@ -97,13 +102,16 @@ export function KitchenDisplay() {
   const [full, setFull] = useState(false);
   const [filter, setFilter] = useState<"all" | "PENDING" | "PREPARING" | "READY">("all");
   const [flash, setFlash] = useState<string | null>(null);
+  const [soldOutOpen, setSoldOutOpen] = useState(false);
+  const soldOut = s.menu.filter((m) => !m.is_available);
   const { unlock, play } = useChime();
   const seen = useRef<Set<string> | null>(null);
 
   const tickets = useMemo(
     () =>
       s.orders
-        .filter((o) => o.status === "PENDING" || o.status === "PREPARING" || o.status === "READY")
+        // A served plate has left the pass, so its ticket comes off the rail.
+        .filter((o) => (o.status === "PENDING" || o.status === "PREPARING" || o.status === "READY") && !o.served_at)
         .sort((a, b) => a.created_at.localeCompare(b.created_at))
         .map(toKds),
     [s.orders]
@@ -131,7 +139,7 @@ export function KitchenDisplay() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const n = Number(e.key);
-      if (n >= 1 && n <= 9 && shown[n - 1] && shown[n - 1].status !== "READY") demo.bumpOrder(shown[n - 1].id);
+      if (n >= 1 && n <= 9 && shown[n - 1] && shown[n - 1].status !== "READY") demo.bumpOrder(shown[n - 1].id, shown[n - 1].status);
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
@@ -219,6 +227,17 @@ export function KitchenDisplay() {
             {muted ? <BellOff size={16} /> : <Bell size={16} />}
             <span className="hidden xl:inline">{muted ? "Muted" : "Chime on"}</span>
           </button>
+          <button
+            onClick={() => setSoldOutOpen(true)}
+            className={cn(
+              "flex h-10 items-center gap-2 rounded-md border px-3 text-[13px] font-medium",
+              soldOut.length ? "border-[#5A2A25] bg-[#2A1714] text-[#D99A92]" : "border-kds-border bg-kds-card text-stone-200"
+            )}
+          >
+            <Ban size={16} aria-hidden />
+            <span className="hidden xl:inline">Sold out</span>
+            {soldOut.length > 0 && <span className="tabular-nums-mono">{soldOut.length}</span>}
+          </button>
           <button onClick={() => { unlock(); play(); }} className="flex h-10 items-center gap-2 rounded-md border border-kds-border bg-kds-card px-3 text-[13px] text-stone-300" title="Test chime">
             <Volume2 size={16} /> <span className="hidden xl:inline">Test</span>
           </button>
@@ -239,6 +258,8 @@ export function KitchenDisplay() {
           </button>
         </div>
       </header>
+
+      <ConnectionBanner dark />
 
       {/* Ticket rail: paper slips hung on a steel bar */}
       <main className="relative min-h-0 flex-1">
@@ -290,12 +311,18 @@ export function KitchenDisplay() {
                         <Src.icon size={14} /> {Src.label} · {tone.label}
                       </span>
                     </div>
+                    {t.server && t.order_type === "DINE_IN" && (
+                      <p className="border-b border-dashed border-[#CFC5B3] px-4 py-1 text-[12.5px] text-[#6E675D]">
+                        Pickup: <span className="font-semibold text-[#1C1A17]">{t.server}</span>
+                      </p>
+                    )}
                     <ul className="space-y-2.5 px-4 py-3.5">
                       {t.items.map((it) => (
-                        <li key={it.id}>
+                        <li key={it.id} className={cn(it.voided && "opacity-60")}>
                           <div className="flex items-start gap-3">
-                            <span className="tabular-nums-mono flex h-8 min-w-10 items-center justify-center rounded-[4px] bg-[#1C1A17] px-1.5 text-[20px] font-bold text-[#F3EEE4] 2xl:h-9 2xl:text-[24px]">{it.qty}</span>
-                            <span className="pt-0.5 text-[19px] leading-snug font-semibold 2xl:text-[22px]">{it.name}</span>
+                            <span className={cn("tabular-nums-mono flex h-8 min-w-10 items-center justify-center rounded-[4px] px-1.5 text-[20px] font-bold 2xl:h-9 2xl:text-[24px]", it.voided ? "border border-[#9E3B31] text-[#9E3B31]" : "bg-[#1C1A17] text-[#F3EEE4]")}>{it.qty}</span>
+                            <span className={cn("pt-0.5 text-[19px] leading-snug font-semibold 2xl:text-[22px]", it.voided && "line-through")}>{it.name}</span>
+                            {it.voided && <span className="mt-1 ml-auto rounded-[3px] bg-[#9E3B31] px-1.5 py-0.5 text-[11px] font-bold tracking-wider text-[#FFF4F1] uppercase">Removed</span>}
                           </div>
                           {it.notes && (
                             <p className="mt-1.5 ml-[52px] border-l-[3px] border-[#A27A35] bg-[#E9DFCB] px-2 py-1 text-[14px] font-semibold text-[#5A4120] italic">{it.notes}</p>
@@ -305,12 +332,12 @@ export function KitchenDisplay() {
                     </ul>
                     <div className="flex gap-2 px-3 pb-3">
                       {t.status === "PENDING" && (
-                        <button onClick={() => demo.bumpOrder(t.id)} className="h-14 flex-1 rounded-[5px] bg-[#1C1A17] text-[16px] font-bold tracking-[0.08em] text-[#F3EEE4] uppercase hover:bg-[#2E2B27] active:scale-[0.99]">
+                        <button onClick={() => demo.bumpOrder(t.id, "PENDING")} className="h-14 flex-1 rounded-[5px] bg-[#1C1A17] text-[16px] font-bold tracking-[0.08em] text-[#F3EEE4] uppercase hover:bg-[#2E2B27] active:scale-[0.99]">
                           Start cooking
                         </button>
                       )}
                       {t.status === "PREPARING" && (
-                        <button onClick={() => demo.bumpOrder(t.id)} className="h-14 flex-1 rounded-[5px] bg-[#3F6A4C] text-[16px] font-bold tracking-[0.08em] text-[#F3EEE4] uppercase hover:bg-[#355B41] active:scale-[0.99]">
+                        <button onClick={() => demo.bumpOrder(t.id, "PREPARING")} className="h-14 flex-1 rounded-[5px] bg-[#3F6A4C] text-[16px] font-bold tracking-[0.08em] text-[#F3EEE4] uppercase hover:bg-[#355B41] active:scale-[0.99]">
                           Mark ready
                         </button>
                       )}
@@ -319,7 +346,7 @@ export function KitchenDisplay() {
                           <div className="flex h-14 flex-1 items-center justify-center rounded-[5px] border border-dashed border-[#7E9B85] text-[15px] font-semibold text-[#3F6A4C]">
                             On the pass · waiting for pickup
                           </div>
-                          <button onClick={() => demo.recallOrder(t.id)} className="flex h-14 w-14 items-center justify-center rounded-[5px] border border-[#CFC5B3] text-[#6E675D] hover:text-[#1C1A17]" aria-label="Recall">
+                          <button onClick={() => demo.recallOrder(t.id, "READY")} className="flex h-14 w-14 items-center justify-center rounded-[5px] border border-[#CFC5B3] text-[#6E675D] hover:text-[#1C1A17]" aria-label="Recall">
                             <RotateCcw size={18} />
                           </button>
                         </>
@@ -353,6 +380,46 @@ export function KitchenDisplay() {
         </div>
         <span className="ml-auto hidden shrink-0 text-[12px] text-stone-600 xl:inline">Keys 1–9 bump tickets · No prices on this screen</span>
       </footer>
+
+      {soldOutOpen && (
+        <div className="fixed inset-0 z-40 flex justify-end bg-black/50" onClick={() => setSoldOutOpen(false)}>
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Sold-out dishes"
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-full max-w-md flex-col border-l border-kds-border bg-[#171513]"
+          >
+            <div className="flex items-center justify-between border-b border-kds-border px-5 py-4">
+              <div>
+                <p className="font-display text-xl font-bold">Sold out today</p>
+                <p className="text-[12.5px] text-stone-500">Tap a dish to stop new orders for it. Waiters and table iPads update at once.</p>
+              </div>
+              <button onClick={() => setSoldOutOpen(false)} className="h-10 rounded-md border border-kds-border px-3 text-[13px] text-stone-300">Close</button>
+            </div>
+            <ul className="no-scrollbar flex-1 overflow-y-auto p-3">
+              {s.menu.map((m) => (
+                <li key={m.id}>
+                  <button
+                    onClick={() => void demo.setDishAvailability(m.id, !m.is_available)}
+                    aria-pressed={!m.is_available}
+                    className={cn(
+                      "mb-1.5 flex h-14 w-full items-center justify-between rounded-md border px-4 text-left text-[16px]",
+                      m.is_available ? "border-kds-border bg-kds-card text-stone-200" : "border-[#5A2A25] bg-[#2A1714] text-[#F1C9C2]"
+                    )}
+                  >
+                    <span>
+                      {m.name}
+                      <span className="ml-2 text-[12px] text-stone-500">{m.category_name}</span>
+                    </span>
+                    <span className="tabular-nums-mono text-[12px] font-semibold tracking-wider uppercase">{m.is_available ? "On" : "Sold out"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        </div>
+      )}
 
       {!started && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-kds-bg/95">
