@@ -133,3 +133,11 @@ class ApiDocsTests(ApiTestCase):
         # Tests run with DEBUG=False, like production.
         self.assertEqual(self.client.get("/api/docs/").status_code, 404)
         self.assertEqual(self.client.get("/api/schema/").status_code, 404)
+
+
+class HeaderTests(ApiTestCase):
+    def test_security_headers_on_api_responses(self):
+        res = self.client.get("/api/v1/auth/me")
+        self.assertEqual(res["X-Frame-Options"], "DENY")
+        self.assertEqual(res["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(res["Referrer-Policy"], "same-origin")
