@@ -15,6 +15,8 @@ class Ingredient(TenantOwned):
     min_reorder_threshold = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0"))
     weighted_avg_cost = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     is_active = models.BooleanField(default=True)
+    # Optimistic locking: an edit must name the version it started from (If-Match), else 409.
+    version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

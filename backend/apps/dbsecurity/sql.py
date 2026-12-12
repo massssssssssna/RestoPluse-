@@ -33,6 +33,9 @@ def rls_reverse(table):
 #   col   -> may change freely (order lifecycle: status, totals while open)
 #   +col  -> may be filled once (NULL -> value), never edited afterwards
 #   ~col  -> may only be cleared to NULL (Store A row was removed: ON DELETE SET NULL)
+#   ?col  -> may change only while the row is still open (orders.status PENDING/PREPARING/READY),
+#            e.g. moving an order to another table or handing it to another waiter. Clearing to
+#            NULL is always allowed (same as ~col).
 # Everything else is frozen forever, and DELETE is always blocked (SQLSTATE 42501).
 HISTORY_FUNCTION = r"""
 CREATE OR REPLACE FUNCTION prevent_history_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -41,6 +44,7 @@ DECLARE
     new_j jsonb;
     arg text;
     col text;
+    old_status text;
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'RestoPulse+: % is append-only history, DELETE is blocked', TG_TABLE_NAME
@@ -48,15 +52,21 @@ BEGIN
     END IF;
     old_j := to_jsonb(OLD);
     new_j := to_jsonb(NEW);
+    old_status := COALESCE(old_j ->> 'status', '');
     IF TG_NARGS > 0 THEN
         FOREACH arg IN ARRAY TG_ARGV LOOP
-            col := ltrim(arg, '+~');
+            col := ltrim(arg, '+~?');
             IF left(arg, 1) = '+' AND (old_j -> col) <> 'null'::jsonb AND (old_j -> col) IS DISTINCT FROM (new_j -> col) THEN
                 RAISE EXCEPTION 'RestoPulse+: %.% was already set and is now frozen', TG_TABLE_NAME, col
                     USING ERRCODE = '42501';
             END IF;
             IF left(arg, 1) = '~' AND (new_j -> col) <> 'null'::jsonb AND (old_j -> col) IS DISTINCT FROM (new_j -> col) THEN
                 RAISE EXCEPTION 'RestoPulse+: %.% can only be cleared, not reassigned', TG_TABLE_NAME, col
+                    USING ERRCODE = '42501';
+            END IF;
+            IF left(arg, 1) = '?' AND (new_j -> col) <> 'null'::jsonb AND (old_j -> col) IS DISTINCT FROM (new_j -> col)
+               AND old_status NOT IN ('PENDING', 'PREPARING', 'READY') THEN
+                RAISE EXCEPTION 'RestoPulse+: %.% is frozen once the order is closed', TG_TABLE_NAME, col
                     USING ERRCODE = '42501';
             END IF;
             old_j := old_j - col;
@@ -74,11 +84,13 @@ $$;
 
 HISTORY_TABLES = {
     "orders": [
-        "status", "kitchen_status", "gross_total", "discount", "refunded_total", "preparing_at", "ready_at",
-        "cancelled_at", "points_earned", "points_redeemed", "+paid_at", "+payment_method", "+cashier_name_snapshot",
-        "cashier_id", "shift_id", "loyalty_customer_id", "~actor_id", "~table_id",
+        "status", "kitchen_status", "gross_total", "discount", "refunded_total", "paid_total", "preparing_at",
+        "ready_at", "cancelled_at", "points_earned", "points_redeemed", "+paid_at", "+payment_method",
+        "+cashier_name_snapshot", "cashier_id", "shift_id", "loyalty_customer_id", "~actor_id",
+        "?table_id", "?table_name_snapshot", "?floor_name_snapshot", "?server_id", "?server_name_snapshot",
+        "?claimed_at", "+served_at", "+served_by_name_snapshot",
     ],
-    "order_items": ["~menu_item_id"],
+    "order_items": ["~menu_item_id", "+voided_at", "+void_reason", "+voided_by_name"],
     "payment_records": ["~cashier_id", "~shift_id"],
     "refund_ledger": ["~cashier_id", "~shift_id"],
     "stock_ledger": ["~ingredient_id", "~order_id", "~actor_id"],

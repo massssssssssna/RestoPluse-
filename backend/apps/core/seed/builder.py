@@ -122,6 +122,10 @@ class Builder:
             floor_name_snapshot=table.floor_obj.name if table else None, table_name_snapshot=table.name if table else None,
             created_at=at, **extra,
         )
+        if actor["role"] == "WAITER" and "server" not in extra:  # the waiter who took it carries it
+            o.server, o.server_name_snapshot, o.claimed_at = actor["user"], actor["name"], at
+            if status not in ("PENDING", "PREPARING", "READY"):
+                o.served_at, o.served_by_name_snapshot = o.ready_at, actor["name"]
         o.save()
         items = [OrderItem(tenant=self.t, order=o, menu_item=m, item_name_snapshot=m.name, qty=q,
                            unit_price_snapshot=m.selling_price, line_total=money(m.selling_price * q),
@@ -204,7 +208,7 @@ class Builder:
                         shift_label_snapshot=shift.shift_label, created_at=paid + timedelta(minutes=12))
                     refunded = amount
                 Order.objects.filter(pk=o.pk).update(
-                    discount=discount, refunded_total=refunded,
+                    discount=discount, refunded_total=refunded, paid_total=o.gross_total - discount,
                     status="REFUNDED" if refunded and refunded >= o.gross_total - discount else "PARTIALLY_REFUNDED" if refunded else "PAID")
                 if rng.random() < 0.18:
                     stars, comment = rng.choice(data.REVIEW_COMMENTS)
@@ -237,6 +241,11 @@ class Builder:
         usman = self.staff["usman@savorygrill.pk"]
         by_name = {m.name: m for m in self.menu}
         tb = {t.name: t for t in self.tables}
+        # Sections: kiosk orders and calls from these tables go to their waiter first.
+        sections = {"ali@savorygrill.pk": ("T-01", "T-02", "T-03", "T-04", "T-05", "T-06", "T-07", "T-08"),
+                    "usman@savorygrill.pk": ("T-09", "T-10", "T-11", "T-12", "T-14")}
+        for email, names in sections.items():
+            DiningTable.objects.filter(tenant=self.t, name__in=names).update(assigned_waiter=self.staff[email])
 
         def actor(u):
             return {"user": u, "name": u.name, "email": u.email, "role": u.role}

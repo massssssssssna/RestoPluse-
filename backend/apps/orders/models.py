@@ -64,10 +64,19 @@ class Order(HistoryModel):
     table = models.ForeignKey("dining.DiningTable", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     floor_name_snapshot = models.CharField(max_length=80, null=True, blank=True)
     table_name_snapshot = models.CharField(max_length=40, null=True, blank=True)
+    # Who carries the food: exactly one waiter owns an open order (first claim wins).
+    server = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    server_name_snapshot = models.CharField(max_length=120, null=True, blank=True)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    served_at = models.DateTimeField(null=True, blank=True)
+    served_by_name_snapshot = models.CharField(max_length=120, null=True, blank=True)
+    # Device-made id so a retried submit after a Wi-Fi drop never creates a second order.
+    client_ref = models.CharField(max_length=64, null=True, blank=True)
     # Money (mutable while the order is open / refunded)
     gross_total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     discount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     refunded_total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    paid_total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))  # split bills
     # Settlement
     cashier = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     cashier_name_snapshot = models.CharField(max_length=120, null=True, blank=True)
@@ -84,7 +93,16 @@ class Order(HistoryModel):
     class Meta:
         db_table = "orders"
         ordering = ["-created_at"]
-        constraints = [models.UniqueConstraint(fields=["tenant", "order_number"], name="unique_order_number")]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "order_number"], name="unique_order_number"),
+            models.UniqueConstraint(fields=["tenant", "client_ref"], condition=models.Q(client_ref__isnull=False),
+                                    name="unique_order_client_ref"),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "status", "created_at"], name="orders_open_idx"),
+            models.Index(fields=["tenant", "kitchen_status", "created_at"], name="orders_kds_idx"),
+            models.Index(fields=["tenant", "server", "status"], name="orders_server_idx"),
+        ]
 
     @property
     def net_total(self) -> Decimal:
@@ -103,6 +121,10 @@ class OrderItem(HistoryModel):
     unit_price_snapshot = models.DecimalField(max_digits=12, decimal_places=2)
     line_total = models.DecimalField(max_digits=12, decimal_places=2)
     notes = models.CharField(max_length=255, blank=True, default="")
+    # A void keeps the line in history (struck through) and removes it from the bill.
+    voided_at = models.DateTimeField(null=True, blank=True)
+    void_reason = models.CharField(max_length=255, null=True, blank=True)
+    voided_by_name = models.CharField(max_length=120, null=True, blank=True)
 
     class Meta:
         db_table = "order_items"

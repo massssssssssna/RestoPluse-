@@ -21,6 +21,10 @@ class DiningTable(TenantOwned):
     floor = models.ForeignKey(Floor, on_delete=models.PROTECT, related_name="tables")
     name = models.CharField(max_length=40)
     seats = models.PositiveSmallIntegerField(default=4)
+    # Section owner: kiosk orders and calls from this table go to this waiter first.
+    assigned_waiter = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_tables"
+    )
     is_active = models.BooleanField(default=True)
     archived_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
@@ -42,9 +46,17 @@ class TableRequest(TenantOwned):
     kind = models.CharField(max_length=20, choices=KINDS)
     resolved = models.BooleanField(default=False)
     resolved_by_name = models.CharField(max_length=120, blank=True, default="")
+    # "On my way": the first waiter to claim it owns it; others see who is going.
+    claimed_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    claimed_by_name = models.CharField(max_length=120, blank=True, default="")
+    claimed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "table_requests"
         ordering = ["-created_at"]
+        constraints = [
+            # A double tap on the kiosk can never open two identical calls.
+            models.UniqueConstraint(fields=["table", "kind"], condition=models.Q(resolved=False), name="one_open_request_per_kind")
+        ]

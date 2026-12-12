@@ -31,6 +31,8 @@ class MenuItem(TenantOwned):
     dietary_tags = models.JSONField(default=list, blank=True)
     is_active = models.BooleanField(default=True)  # False = archived (soft delete)
     created_at = models.DateTimeField(default=timezone.now)
+    # Optimistic locking: an edit must name the version it started from (If-Match), else 409.
+    version = models.PositiveIntegerField(default=1)
 
     class Meta:
         db_table = "menu_items"
