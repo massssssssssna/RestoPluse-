@@ -372,3 +372,81 @@ export function Spark({ values, color = "#161618", height = 32 }: { values: numb
     </svg>
   );
 }
+
+/* 10. Profit: net sales vs costs, with profit line ------------------------- */
+export function ProfitChart({
+  data,
+  height = 280,
+}: {
+  data: { label: string; net: number; food: number; expenses: number; profit: number }[];
+  height?: number;
+}) {
+  const many = data.length > 40;
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <ComposedChart data={data} margin={{ top: 8, right: 8, left: -6, bottom: 0 }} barGap={2} barCategoryGap={many ? "12%" : "24%"}>
+        <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="3 4" />
+        <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={18} />
+        <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={k} width={48} />
+        <ReferenceLine y={0} stroke="#C9C3B8" />
+        <Tooltip
+          cursor={{ fill: "rgba(22,22,24,0.04)" }}
+          content={({ active, payload, label }) => {
+            if (!active || !payload?.length) return null;
+            const p = payload[0].payload as { net: number; food: number; expenses: number; profit: number };
+            return (
+              <TipCard
+                title={String(label)}
+                rows={[
+                  { label: "Net sales", value: pkr(p.net), color: "#F8F7F4" },
+                  { label: "Food cost", value: pkr(p.food), color: "#8F6624" },
+                  { label: "Expenses", value: pkr(p.expenses), color: "#4E6278" },
+                  { label: "Profit", value: pkr(p.profit), color: "#9A4A2C" },
+                ]}
+              />
+            );
+          }}
+        />
+        <Bar dataKey="net" fill="#161618" radius={[2, 2, 0, 0]} maxBarSize={28} />
+        <Bar dataKey="food" stackId="cost" fill="#8F6624" maxBarSize={28} />
+        <Bar dataKey="expenses" stackId="cost" fill="#4E6278" radius={[2, 2, 0, 0]} maxBarSize={28} />
+        <Line dataKey="profit" stroke="#9A4A2C" strokeWidth={2} dot={many ? false : { r: 2.5, fill: "#9A4A2C", strokeWidth: 0 }} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}
+
+/* 11. Range forecast: recent actuals then forecast with a band ------------- */
+export function RangeForecastChart({
+  data,
+  height = 240,
+}: {
+  data: { label: string; actual: number | null; forecast: number | null; band: [number, number] | null }[];
+  height?: number;
+}) {
+  const first = data.find((d) => d.actual === null)?.label;
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <ComposedChart data={data} margin={{ top: 8, right: 8, left: -6, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="3 4" />
+        <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={22} />
+        <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={k} width={48} />
+        {first && <ReferenceLine x={first} stroke="#C9C3B8" strokeDasharray="3 3" />}
+        <Tooltip
+          content={({ active, payload, label }) => {
+            if (!active || !payload?.length) return null;
+            const p = payload[0].payload as { actual: number | null; forecast: number | null; band: [number, number] | null };
+            const rows: TipRow[] = [];
+            if (p.actual !== null) rows.push({ label: "Actual", value: pkr(p.actual), color: "#F8F7F4" });
+            if (p.forecast !== null) rows.push({ label: "Forecast", value: pkr(p.forecast), color: "#9A4A2C", dashed: true });
+            if (p.band) rows.push({ label: "80% range", value: `${k(p.band[0])} – ${k(p.band[1])}` });
+            return <TipCard title={String(label)} rows={rows} />;
+          }}
+        />
+        <Area dataKey="band" stroke="none" fill="#9A4A2C" fillOpacity={0.12} />
+        <Line dataKey="actual" stroke="#161618" strokeWidth={2} dot={false} connectNulls={false} />
+        <Line dataKey="forecast" stroke="#9A4A2C" strokeWidth={2} strokeDasharray="2 4" strokeLinecap="round" dot={false} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}
