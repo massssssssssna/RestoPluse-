@@ -1,3 +1,4 @@
+import json
 import time
 
 import jwt
@@ -53,7 +54,7 @@ class VoiceTokenView(APIView):
         claims = {
             "iss": settings.LIVEKIT_API_KEY, "sub": str(user.id), "name": user.name, "nbf": now, "exp": now + 3600,
             "video": {"room": room, "roomJoin": True, "canPublish": True, "canSubscribe": True},
-            "metadata": f'{{"role":"{user.role}","tenant_id":"{scope}"}}',
+            "metadata": json.dumps({"role": user.role, "tenant_id": scope}),
         }
         token = jwt.encode(claims, settings.LIVEKIT_API_SECRET, algorithm="HS256")
         return Response({"url": settings.LIVEKIT_URL, "room": room, "token": token})
