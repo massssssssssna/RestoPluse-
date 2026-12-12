@@ -170,17 +170,17 @@ export function KitchenDisplay() {
   return (
     <div className="flex h-[100svh] flex-col overflow-hidden bg-kds-bg text-[#EDE7DC] select-none">
       {/* Header */}
-      <header className="flex h-16 shrink-0 items-center gap-5 border-b border-kds-border px-5 2xl:h-20 2xl:px-8">
-        <div className="flex items-center gap-3">
-          <LogoMark tone="light" size={28} />
-          <div className="leading-tight">
-            <p className="font-display text-[17px] font-bold tracking-[-0.01em] 2xl:text-xl">{restaurant} · Kitchen</p>
-            <p className="tabular-nums-mono text-[11px] uppercase tracking-[0.16em] text-stone-500">Wall KDS · pass station</p>
+      <header className="flex h-16 shrink-0 items-center gap-4 whitespace-nowrap border-b border-kds-border px-5 2xl:h-20 2xl:gap-6 2xl:px-8">
+        <div className="flex min-w-[10.5rem] items-center gap-3">
+          <LogoMark tone="light" size={28} className="shrink-0" />
+          <div className="min-w-0 leading-tight">
+            <p className="max-w-[18rem] truncate font-display text-[17px] font-bold tracking-[-0.01em] 2xl:max-w-[26rem] 2xl:text-xl" title={restaurant}>{restaurant}</p>
+            <p className="tabular-nums-mono mt-0.5 text-[10.5px] uppercase tracking-[0.16em] text-stone-500">Kitchen · pass station</p>
           </div>
         </div>
         <span
           className={cn(
-            "tabular-nums-mono inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
+            "tabular-nums-mono inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
             conn === "live" ? "border-[#34483A] text-[#9DB8A3]" : "border-[#5A2A25] text-[#D99A92]"
           )}
           title={conn === "live" ? "Connected: new tickets arrive instantly" : "Reconnecting: tickets refresh every 30 seconds"}
@@ -190,21 +190,21 @@ export function KitchenDisplay() {
         </span>
 
         {/* Counters, styled like a pass-board tally */}
-        <div className="ml-2 hidden items-stretch divide-x divide-kds-border rounded-md border border-kds-border lg:flex">
+        <div className="hidden shrink-0 items-stretch divide-x divide-kds-border rounded-md border border-kds-border min-[1400px]:flex">
           {([
             ["New", counts.PENDING, KDS.new.text],
             ["Cooking", counts.PREPARING, KDS.cook.text],
             ["Ready", counts.READY, KDS.ready.text],
             ["Avg cook", `${avgCook.toFixed(0)}m`, "#B5AC9F"],
           ] as const).map(([l, v, c]) => (
-            <div key={l} className="flex items-baseline gap-2 px-4 py-1.5">
+            <div key={l} className="flex items-baseline gap-2 px-3.5 py-1.5 2xl:px-4">
               <span className="tabular-nums-mono text-[22px] font-bold 2xl:text-[26px]" style={{ color: c }}>{v}</span>
-              <span className="text-[11px] uppercase tracking-[0.14em] text-stone-500">{l}</span>
+              <span className="text-[10.5px] uppercase tracking-[0.12em] text-stone-500">{l}</span>
             </div>
           ))}
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <Segmented
             tone="dark"
             size="md"
@@ -219,27 +219,29 @@ export function KitchenDisplay() {
           />
           <button
             onClick={() => setMuted((m) => !m)}
+            title={muted ? "Chime muted" : "Chime on"}
             className={cn(
               "flex h-10 items-center gap-2 rounded-md border px-3 text-[13px] font-medium",
               muted ? "border-[#5A2A25] bg-[#2A1714] text-[#D99A92]" : "border-kds-border bg-kds-card text-stone-200"
             )}
           >
             {muted ? <BellOff size={16} /> : <Bell size={16} />}
-            <span className="hidden xl:inline">{muted ? "Muted" : "Chime on"}</span>
+            <span className="hidden 2xl:inline">{muted ? "Muted" : "Chime on"}</span>
           </button>
           <button
             onClick={() => setSoldOutOpen(true)}
+            title="Sold-out dishes"
             className={cn(
               "flex h-10 items-center gap-2 rounded-md border px-3 text-[13px] font-medium",
               soldOut.length ? "border-[#5A2A25] bg-[#2A1714] text-[#D99A92]" : "border-kds-border bg-kds-card text-stone-200"
             )}
           >
             <Ban size={16} aria-hidden />
-            <span className="hidden xl:inline">Sold out</span>
+            <span className="hidden 2xl:inline">Sold out</span>
             {soldOut.length > 0 && <span className="tabular-nums-mono">{soldOut.length}</span>}
           </button>
           <button onClick={() => { unlock(); play(); }} className="flex h-10 items-center gap-2 rounded-md border border-kds-border bg-kds-card px-3 text-[13px] text-stone-300" title="Test chime">
-            <Volume2 size={16} /> <span className="hidden xl:inline">Test</span>
+            <Volume2 size={16} /> <span className="hidden 2xl:inline">Test</span>
           </button>
           <button
             onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}
