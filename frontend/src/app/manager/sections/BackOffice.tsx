@@ -11,7 +11,6 @@ import {
   MessageSquareWarning,
   PackagePlus,
   Plus,
-  Search,
   ShieldCheck,
   Star,
   UserPlus,
@@ -23,6 +22,8 @@ import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { Drawer } from "@/components/ui/Overlay";
 import { Segmented } from "@/components/ui/Segmented";
 import { Num, T, TableWrap, Td, Th } from "@/components/ui/Table";
+import { SearchBox, useShowMore, ViewMore } from "@/components/ui/ViewMore";
+import { StatementButton } from "./StatementButton";
 import { RankedBars } from "@/components/charts/Charts";
 import { cn } from "@/lib/cn";
 import { formatPKR, formatPKTDateTime } from "@/lib/format";
@@ -41,6 +42,7 @@ export function MenuSection({ s }: { s: DemoState }) {
   const list = s.menu.filter(
     (m) => (cat === "all" || m.category_id === cat) && m.name.toLowerCase().includes(q.toLowerCase())
   );
+  const page = useShowMore(20, `${cat}|${q}`);
   const ingCost = (m: MenuItemDTO) =>
     m.recipe.reduce((a, r) => {
       const i = s.ingredients.find((x) => x.id === r.ingredient_id);
@@ -53,10 +55,7 @@ export function MenuSection({ s }: { s: DemoState }) {
         title="Menu & recipes"
         subtitle={`${s.menu.length} dishes in ${s.categories.length} categories. Each dish maps to raw ingredient grams.`}
         action={
-          <div className="flex h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-2.5">
-            <Search size={14} className="text-ink-muted" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a dish" className="w-32 bg-transparent text-[13px] outline-none" />
-          </div>
+          <SearchBox value={q} onChange={setQ} placeholder="Find a dish" />
         }
       />
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-3 sm:px-5">
@@ -87,7 +86,7 @@ export function MenuSection({ s }: { s: DemoState }) {
             </tr>
           </thead>
           <tbody>
-            {list.map((m) => (
+            {list.slice(0, page.limit).map((m) => (
               <tr key={m.id} className="group hover:bg-surface-subtle/50">
                 <Td>
                   <div className="flex items-center gap-3">
@@ -120,6 +119,7 @@ export function MenuSection({ s }: { s: DemoState }) {
           </tbody>
         </T>
       </TableWrap>
+      <ViewMore shown={Math.min(page.limit, list.length)} total={list.length} onMore={page.more} onAll={() => page.all(list.length)} noun="dishes" className="border-t border-hairline" />
 
       <Drawer
         open={!!open}
@@ -192,6 +192,11 @@ export function InventorySection({ s }: { s: DemoState }) {
   const [qty, setQty] = useState("");
   const [cost, setCost] = useState("");
   const ing = s.ingredients.find((i) => i.id === recv);
+  const [lq, setLq] = useState("");
+  const ledger = s.stockLedger.filter((l) =>
+    `${l.ingredient_name_snapshot} ${l.order_number_snapshot ?? ""} ${l.actor_name_snapshot} ${l.movement_type}`.toLowerCase().includes(lq.toLowerCase())
+  );
+  const lpage = useShowMore(25, lq);
   return (
     <div className="space-y-5">
       <Card>
@@ -249,7 +254,12 @@ export function InventorySection({ s }: { s: DemoState }) {
       </Card>
 
       <Card>
-        <CardHeader title="Stock movement ledger" subtitle="Append-only. Every gram in or out, with the order and person that caused it." icon={<Lock size={15} />} />
+        <CardHeader
+          title="Stock movement ledger"
+          subtitle="Append-only. Every gram in or out, with the order and person that caused it."
+          icon={<Lock size={15} />}
+          action={<SearchBox value={lq} onChange={setLq} placeholder="Ingredient, order, person" />}
+        />
         <TableWrap>
           <T>
             <thead>
@@ -264,7 +274,7 @@ export function InventorySection({ s }: { s: DemoState }) {
               </tr>
             </thead>
             <tbody>
-              {s.stockLedger.slice(0, 25).map((l) => (
+              {ledger.slice(0, lpage.limit).map((l) => (
                 <tr key={l.id}>
                   <Td className="whitespace-nowrap text-ink-secondary"><Num>{formatPKTDateTime(l.created_at)}</Num></Td>
                   <Td>{l.ingredient_name_snapshot}<p className="text-[12px] text-ink-muted">{l.note}</p></Td>
@@ -278,6 +288,7 @@ export function InventorySection({ s }: { s: DemoState }) {
             </tbody>
           </T>
         </TableWrap>
+        <ViewMore shown={Math.min(lpage.limit, ledger.length)} total={ledger.length} onMore={lpage.more} noun="movements" className="border-t border-hairline" />
       </Card>
 
       <Drawer
@@ -632,7 +643,19 @@ export function RefundsSection({ s }: { s: DemoState }) {
   const [adding, setAdding] = useState(false);
   const [ex, setEx] = useState({ category: "OTHER" as const as "RENT" | "ELECTRICITY" | "GAS" | "SALARIES" | "TAXES" | "OTHER", amount: "", note: "" });
   const cashiers = Array.from(new Set(s.refunds.map((r) => r.cashier_name_snapshot)));
-  const rows = s.refunds.filter((r) => cashier === "all" || r.cashier_name_snapshot === cashier);
+  const [rq, setRq] = useState("");
+  const [eq, setEq] = useState("");
+  const rows = s.refunds.filter(
+    (r) =>
+      (cashier === "all" || r.cashier_name_snapshot === cashier) &&
+      `${r.order_number} ${r.reason_note} ${REFUND_LABEL[r.reason_category]} ${r.cashier_name_snapshot}`.toLowerCase().includes(rq.trim().toLowerCase().replace(/^#/, ""))
+  );
+  const rpage = useShowMore(8, `${cashier}|${rq}`);
+  const expenses = s.expenses.filter((e) => `${e.category} ${e.note} ${e.recorded_by_snapshot} ${e.expense_date}`.toLowerCase().includes(eq.toLowerCase()));
+  const epage = useShowMore(15, eq);
+  const [shiftsShown, setShiftsShown] = useState(8);
+  const shiftName = (r: (typeof s.refunds)[number]) =>
+    r.shift_label_snapshot || s.shifts.find((sh) => sh.id === r.shift_id)?.shift_label || "Shift";
   const total = rows.reduce((a, r) => a + Number(r.refund_amount_pkr), 0);
   const expTotal = s.expenses.reduce((a, e) => a + Number(e.amount_pkr), 0);
 
@@ -644,14 +667,18 @@ export function RefundsSection({ s }: { s: DemoState }) {
             title="Refund audit"
             subtitle="Every refund with the cashier's frozen name and written reason. Paid orders are never deleted."
             action={
-              <Select value={cashier} onChange={(e) => setCashier(e.target.value)} className="h-8 w-40 text-[12.5px]">
-                <option value="all">All cashiers</option>
-                {cashiers.map((c) => <option key={c}>{c}</option>)}
-              </Select>
+              <div className="flex flex-wrap items-center gap-2">
+                <SearchBox value={rq} onChange={setRq} placeholder="Order #, reason" />
+                <Select value={cashier} onChange={(e) => setCashier(e.target.value)} className="h-8 w-36 rounded-full text-[12.5px]">
+                  <option value="all">All cashiers</option>
+                  {cashiers.map((c) => <option key={c}>{c}</option>)}
+                </Select>
+              </div>
             }
           />
           <div className="space-y-2.5 px-4 pb-5 sm:px-5">
-            {rows.map((r) => (
+            {rows.length === 0 && <p className="py-6 text-center text-[13px] text-ink-muted">No refunds match.</p>}
+            {rows.slice(0, rpage.limit).map((r) => (
               <div key={r.id} className="rounded-lg border border-hairline p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Num className="font-semibold">#{r.order_number}</Num>
@@ -661,12 +688,13 @@ export function RefundsSection({ s }: { s: DemoState }) {
                 </div>
                 <p className="mt-2 text-[13px] leading-relaxed text-ink">&ldquo;{r.reason_note}&rdquo;</p>
                 <p className="mt-1.5 text-[12px] text-ink-muted">
-                  {r.cashier_name_snapshot} · <Num>{formatPKTDateTime(r.created_at)}</Num> · shift {r.shift_id.replace("sh_", "")}
+                  {r.cashier_name_snapshot} · <Num>{formatPKTDateTime(r.created_at)}</Num> · {shiftName(r)}
                 </p>
               </div>
             ))}
+            <ViewMore shown={Math.min(rpage.limit, rows.length)} total={rows.length} onMore={rpage.more} noun="refunds" className="px-0 sm:px-0" />
             <div className="flex items-center justify-between border-t border-hairline pt-3 text-[13px]">
-              <span className="text-ink-muted">{rows.length} refunds</span>
+              <span className="text-ink-muted">{rows.length} {rows.length === 1 ? "refund" : "refunds"}</span>
               <Num className="font-semibold">−{formatPKR(total)}</Num>
             </div>
           </div>
@@ -679,7 +707,7 @@ export function RefundsSection({ s }: { s: DemoState }) {
           <div className="border-t border-hairline px-4 py-4 sm:px-5">
             <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Shift summary</p>
             <div className="mt-2 space-y-2">
-              {s.shifts.map((sh) => (
+              {s.shifts.slice(0, shiftsShown).map((sh) => (
                 <div key={sh.id} className="flex items-center justify-between text-[13px]">
                   <span>
                     {sh.cashier_name_snapshot} <span className="text-ink-muted">· {sh.shift_label}{sh.closed_at ? "" : " · open"}</span>
@@ -690,6 +718,11 @@ export function RefundsSection({ s }: { s: DemoState }) {
                 </div>
               ))}
             </div>
+            {s.shifts.length > shiftsShown && (
+              <button onClick={() => setShiftsShown((n) => n + 8)} className="mt-3 h-8 rounded-full border border-hairline px-3.5 text-[12.5px] font-medium text-ink hover:border-ink/30">
+                View more shifts
+              </button>
+            )}
           </div>
         </Card>
       </div>
@@ -699,9 +732,12 @@ export function RefundsSection({ s }: { s: DemoState }) {
           title="Operating expenses"
           subtitle="Overheads only. Ingredient purchases live in the stock ledger."
           action={
-            <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
-              <Plus size={14} /> Log expense
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchBox value={eq} onChange={setEq} placeholder="Category, note, date" />
+              <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
+                <Plus size={14} /> Log expense
+              </Button>
+            </div>
           }
         />
         <TableWrap>
@@ -716,7 +752,7 @@ export function RefundsSection({ s }: { s: DemoState }) {
               </tr>
             </thead>
             <tbody>
-              {s.expenses.map((e) => (
+              {expenses.slice(0, epage.limit).map((e) => (
                 <tr key={e.id}>
                   <Td><Num>{e.expense_date}</Num></Td>
                   <Td><Badge tone="amber">{e.category.toLowerCase()}</Badge></Td>
@@ -726,12 +762,13 @@ export function RefundsSection({ s }: { s: DemoState }) {
                 </tr>
               ))}
               <tr>
-                <Td colSpan={4} className="font-medium">This month</Td>
-                <Td className="text-right font-semibold"><Num>{formatPKR(expTotal)}</Num></Td>
+                <Td colSpan={4} className="font-medium">{eq ? `Matching (${expenses.length})` : `All loaded (${expenses.length})`}</Td>
+                <Td className="text-right font-semibold"><Num>{formatPKR(eq ? expenses.reduce((a, e) => a + Number(e.amount_pkr), 0) : expTotal)}</Num></Td>
               </tr>
             </tbody>
           </T>
         </TableWrap>
+        <ViewMore shown={Math.min(epage.limit, expenses.length)} total={expenses.length} onMore={epage.more} onAll={() => epage.all(expenses.length)} noun="expenses" className="border-t border-hairline" />
       </Card>
 
       <Drawer
@@ -790,6 +827,7 @@ export function HistorySection({ s }: { s: DemoState }) {
         .filter((o) => `${o.order_number} ${o.actor_name_snapshot} ${o.cashier_name_snapshot ?? ""} ${o.table_name_snapshot ?? ""}`.toLowerCase().includes(q.toLowerCase())),
     [s.orders, q]
   );
+  const hpage = useShowMore(25, q);
 
   function exportCsv() {
     const esc = (v: string) => {
@@ -815,13 +853,11 @@ export function HistorySection({ s }: { s: DemoState }) {
         icon={<Lock size={15} />}
         action={
           <>
-            <div className="flex h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-2.5">
-              <Search size={14} className="text-ink-muted" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order, staff, table" className="w-36 bg-transparent text-[13px] outline-none" />
-            </div>
+            <SearchBox value={q} onChange={setQ} placeholder="Order #, staff, table" />
             <Button size="sm" variant="secondary" onClick={exportCsv}>
               <Download size={14} /> CSV
             </Button>
+            <StatementButton />
           </>
         }
       />
@@ -839,7 +875,7 @@ export function HistorySection({ s }: { s: DemoState }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((o) => (
+            {rows.slice(0, hpage.limit).map((o) => (
               <tr key={o.id} onClick={() => setOpen(o)} className="cursor-pointer hover:bg-surface-subtle/50">
                 <Td><Num className="font-semibold">#{o.order_number}</Num></Td>
                 <Td><Badge tone={STATUS_TONE[o.status]}>{o.status.replace("_", " ").toLowerCase()}</Badge></Td>
@@ -853,6 +889,7 @@ export function HistorySection({ s }: { s: DemoState }) {
           </tbody>
         </T>
       </TableWrap>
+      <ViewMore shown={Math.min(hpage.limit, rows.length)} total={rows.length} onMore={hpage.more} onAll={() => hpage.all(rows.length)} noun="orders" className="border-t border-hairline" />
       <Drawer open={!!open} onClose={() => setOpen(null)} title={open ? `#${open.order_number}` : ""} subtitle="Snapshot · read only">
         {open && (
           <div className="space-y-4 p-5 text-[13px]">
@@ -896,6 +933,7 @@ export function HistorySection({ s }: { s: DemoState }) {
 export function ReviewsSection({ s }: { s: DemoState }) {
   const [f, setF] = useState<"ALL" | "POSITIVE" | "NEUTRAL" | "NEGATIVE">("ALL");
   const rows = s.reviews.filter((r) => f === "ALL" || r.sentiment === f);
+  const page = useShowMore(10, f);
   return (
     <Card>
       <CardHeader
@@ -915,7 +953,7 @@ export function ReviewsSection({ s }: { s: DemoState }) {
         }
       />
       <div className="grid gap-3 px-4 pb-5 sm:px-5 lg:grid-cols-2">
-        {rows.map((r) => (
+        {rows.slice(0, page.limit).map((r) => (
           <div key={r.id} className={cn("rounded-lg border p-4", r.manager_alert ? "border-[#E4C4BE] bg-[#FFFBFB]" : "border-hairline")}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex">
@@ -941,6 +979,7 @@ export function ReviewsSection({ s }: { s: DemoState }) {
           </div>
         ))}
       </div>
+      <ViewMore shown={Math.min(page.limit, rows.length)} total={rows.length} onMore={page.more} noun="reviews" className="border-t border-hairline" />
     </Card>
   );
 }

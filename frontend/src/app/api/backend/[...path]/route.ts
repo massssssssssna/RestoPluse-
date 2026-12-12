@@ -82,6 +82,10 @@ async function proxyToDjango(request: NextRequest, context: { params: Promise<{ 
   const responseHeaders = new Headers();
   const upstreamContentType = upstream.headers.get("content-type");
   if (upstreamContentType) responseHeaders.set("content-type", upstreamContentType);
+  for (const h of ["content-disposition", "cache-control"]) {
+    const v = upstream.headers.get(h);
+    if (v) responseHeaders.set(h, v);
+  }
   for (const cookie of upstream.headers.getSetCookie()) responseHeaders.append("set-cookie", cookie);
 
   // Always clear the session cookies on logout, even if the access token had already expired.
