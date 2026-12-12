@@ -89,6 +89,8 @@ export interface DemoState {
   shifts: CashierShiftDTO[];
   expenses: ExpenseLedgerEntryDTO[];
   reviews: GuestReviewRecordDTO[];
+  /** Reviews written on the table iPad for orders not paid yet (hidden from the manager). */
+  heldReviews?: { order_id: string; review: GuestReviewRecordDTO }[];
   audit: AuditEventDTO[];
   loyalty: LoyaltyCustomer[];
   requests: TableRequest[];

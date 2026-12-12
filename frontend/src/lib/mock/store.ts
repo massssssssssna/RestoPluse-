@@ -9,6 +9,7 @@
  */
 import { useSyncExternalStore } from "react";
 import type {
+  GuestReviewRecordDTO,
   OrderItemSnapshotDTO,
   OrderSnapshotDTO,
   RefundReasonCategory,
@@ -339,9 +340,18 @@ export const demo = {
       o.cashier_name_snapshot = opts.cashier;
       const shift = s.shifts.find((sh) => !sh.closed_at && sh.cashier_name_snapshot === opts.cashier);
       o.shift_id = shift?.id ?? null;
-      o.qr_review_token = `qr_${o.order_number.replace("RP-", "")}_${Math.random().toString(36).slice(2, 6)}`;
+      // Dine-in guests already got their token when the food was served; never issue a second one.
+      if (!o.qr_review_token) {
+        o.qr_review_token = `qr_${o.order_number.replace("RP-", "")}_${Math.random().toString(36).slice(2, 6)}`;
+        s.reviewTokens.push({ token: o.qr_review_token, order_id: o.id, state: "VALID" });
+      }
       token = o.qr_review_token;
-      s.reviewTokens.push({ token: o.qr_review_token, order_id: o.id, state: "VALID" });
+      // A review written on the table iPad before paying reaches the manager only now.
+      const held = (s.heldReviews ?? []).filter((h) => h.order_id === o.id);
+      if (held.length) {
+        s.reviews.unshift(...held.map((h) => h.review));
+        s.heldReviews = (s.heldReviews ?? []).filter((h) => h.order_id !== o.id);
+      }
       if (shift) {
         const collected = Number(shift.gross_collected_pkr) + part;
         shift.gross_collected_pkr = money(collected);
@@ -523,6 +533,11 @@ export const demo = {
       }
       o.served_at = nowIso();
       o.served_by_name_snapshot = who.name;
+      // The table iPad shows a review QR as soon as the food arrives.
+      if (o.table_name_snapshot && !o.qr_review_token) {
+        o.qr_review_token = `qr_${o.order_number.replace("RP-", "")}_${Math.random().toString(36).slice(2, 6)}`;
+        s.reviewTokens.push({ token: o.qr_review_token, order_id: o.id, state: "VALID" });
+      }
     });
   },
 
@@ -624,10 +639,10 @@ export const demo = {
       const o = s.orders.find((x) => x.id === t.order_id);
       if (!o) return;
       const sentiment = payload.overall >= 4 ? "POSITIVE" : payload.overall === 3 ? "NEUTRAL" : "NEGATIVE";
-      s.reviews.unshift({
+      const review: GuestReviewRecordDTO = {
         id: uid("rv"),
         order_number: o.order_number,
-        served_by_snapshot: o.actor_name_snapshot,
+        served_by_snapshot: o.served_by_name_snapshot ?? o.server_name_snapshot ?? o.actor_name_snapshot,
         floor_table_snapshot: o.table_name_snapshot
           ? `${o.floor_name_snapshot} · ${o.table_name_snapshot}`
           : "Takeaway",
@@ -638,7 +653,10 @@ export const demo = {
         evidence_quotes: payload.comment.split(/[.!?]/).map((x) => x.trim()).filter((x) => x.length > 8).slice(0, 2),
         manager_alert: payload.overall <= 2,
         created_at: nowIso(),
-      });
+      };
+      // Only paid bills count: an unpaid table's review waits until the cashier settles it.
+      if (o.paid_at) s.reviews.unshift(review);
+      else s.heldReviews = [...(s.heldReviews ?? []), { order_id: o.id, review }];
     });
   },
 
