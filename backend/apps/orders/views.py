@@ -11,11 +11,11 @@ from apps.core.permissions import CASHIER, KDS, MANAGER, TABLE_CUSTOMER, WAITER,
 from .models import REASONS, STATUSES, LoyaltyCustomer, Order, RefundLedger
 from .selectors import open_shift_for
 from .serializers import (
-    AppendItemsSerializer, KdsOrderSerializer, KitchenActionSerializer, LoyaltySerializer, OrderCreateSerializer,
-    OrderSerializer, PaySerializer, RefundLedgerSerializer, RefundSerializer, ShiftCloseSerializer,
-    ShiftOpenSerializer, ShiftSerializer,
+    AppendItemsSerializer, HandoverSerializer, KdsOrderSerializer, KitchenActionSerializer, LoyaltySerializer,
+    MoveSerializer, OrderCreateSerializer, OrderSerializer, PaySerializer, RefundLedgerSerializer, RefundSerializer,
+    ShiftCloseSerializer, ShiftOpenSerializer, ShiftSerializer, VoidItemSerializer, WaiterRefSerializer,
 )
-from .services import billing, kitchen, ordering, refunds
+from .services import billing, floor, kitchen, ordering, refunds
 
 OPEN = ["PENDING", "PREPARING", "READY"]
 
@@ -43,7 +43,9 @@ class OrderListCreateView(APIView):
         if p.get("open") == "1":
             qs = qs.filter(status__in=OPEN)
         if p.get("mine") == "1":
-            qs = qs.filter(Q(actor=request.user) | Q(actor_email_snapshot=request.user.email))
+            qs = qs.filter(Q(server=request.user) | Q(actor=request.user) | Q(actor_email_snapshot=request.user.email))
+        if p.get("unclaimed") == "1":
+            qs = qs.filter(server__isnull=True, status__in=OPEN, order_type="DINE_IN")
         if table := uuid_param(p, "table"):
             qs = qs.filter(table_id=table)
         if p.get("q"):
@@ -56,8 +58,10 @@ class OrderListCreateView(APIView):
     def post(self, request):
         data = OrderCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        order = ordering.create_order(request.user, data.validated_data)
-        return Response(OrderSerializer(_orders(request.user).get(pk=order.pk)).data, status=status.HTTP_201_CREATED)
+        order, created = ordering.create_order(request.user, data.validated_data)
+        body = OrderSerializer(_orders(request.user).get(pk=order.pk)).data
+        body["replayed"] = not created
+        return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
 class OrderDetailView(APIView):
@@ -114,7 +118,7 @@ class KitchenActionView(APIView):
         data = KitchenActionSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         action = kitchen.bump if data.validated_data["action"] == "bump" else kitchen.recall
-        order = action(request.user, pk)
+        order = action(request.user, pk, data.validated_data.get("expected"))
         order = Order.objects.prefetch_related("items").get(pk=order.pk)
         return Response(KdsOrderSerializer(order).data)
 
@@ -225,3 +229,79 @@ class LoyaltyView(APIView):
         data.is_valid(raise_exception=True)
         customer = data.save(tenant=request.user.tenant)
         return Response(LoyaltySerializer(customer).data, status=status.HTTP_201_CREATED)
+
+
+def _full(user, order):
+    return Response(OrderSerializer(_orders(user).get(pk=order.pk)).data)
+
+
+class OrderClaimView(APIView):
+    """POST /orders/{id}/claim — "I'll take it". First tap wins, others get 409 with the winner's name."""
+
+    permission_classes = [roles(WAITER)]
+
+    def post(self, request, pk):
+        return _full(request.user, floor.claim(request.user, pk))
+
+
+class OrderReleaseView(APIView):
+    permission_classes = [roles(WAITER, MANAGER)]
+
+    def post(self, request, pk):
+        return _full(request.user, floor.release(request.user, pk))
+
+
+class OrderAssignView(APIView):
+    """POST /orders/{id}/assign {waiter_id} — manager (or current server) hands the order to a waiter."""
+
+    permission_classes = [roles(WAITER, MANAGER)]
+
+    def post(self, request, pk):
+        data = WaiterRefSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return _full(request.user, floor.assign(request.user, pk, data.validated_data["waiter_id"]))
+
+
+class OrderServeView(APIView):
+    permission_classes = [roles(WAITER, MANAGER)]
+
+    def post(self, request, pk):
+        return _full(request.user, floor.mark_served(request.user, pk))
+
+
+class OrderMoveView(APIView):
+    """POST /orders/{id}/move {table_id} — guests changed tables."""
+
+    permission_classes = [roles(WAITER, MANAGER)]
+
+    def post(self, request, pk):
+        data = MoveSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return _full(request.user, floor.move_table(request.user, pk, data.validated_data["table_id"]))
+
+
+class OrderVoidItemView(APIView):
+    """POST /orders/{id}/void {item_id, reason} — before cooking: staff or own kiosk; after: manager."""
+
+    permission_classes = [roles(WAITER, CASHIER, MANAGER, TABLE_CUSTOMER)]
+
+    def post(self, request, pk):
+        get_object_or_404(_orders(request.user), pk=pk)
+        data = VoidItemSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        d = data.validated_data
+        return _full(request.user, ordering.void_item(request.user, pk, d["item_id"], d["reason"]))
+
+
+class HandoverView(APIView):
+    """POST /waiters/handover {to_waiter_id, from_waiter_id?} — end of shift."""
+
+    permission_classes = [roles(WAITER, MANAGER)]
+
+    def post(self, request):
+        data = HandoverSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        d = data.validated_data
+        if request.user.role == MANAGER and not d.get("from_waiter_id"):
+            raise ValidationError({"from_waiter_id": "Pick whose tables to hand over."})
+        return Response(floor.handover(request.user, d["to_waiter_id"], d.get("from_waiter_id")))

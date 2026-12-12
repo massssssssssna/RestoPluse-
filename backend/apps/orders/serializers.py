@@ -14,7 +14,10 @@ class OrderItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = OrderItem
-        fields = ["id", "menu_item_id", "item_name_snapshot", "qty", "unit_price_snapshot", "line_total_pkr", "notes"]
+        fields = [
+            "id", "menu_item_id", "item_name_snapshot", "qty", "unit_price_snapshot", "line_total_pkr", "notes",
+            "voided_at", "void_reason", "voided_by_name",
+        ]
 
     def get_unit_price_snapshot(self, obj):
         return pkr(obj.unit_price_snapshot)
@@ -29,7 +32,10 @@ class OrderSerializer(serializers.ModelSerializer):
     tenant_id = serializers.UUIDField(read_only=True)
     table_id = serializers.UUIDField(read_only=True)
     shift_id = serializers.UUIDField(read_only=True)
+    server_id = serializers.UUIDField(read_only=True)
     gross_total_pkr = serializers.SerializerMethodField()
+    paid_total_pkr = serializers.SerializerMethodField()
+    balance_due_pkr = serializers.SerializerMethodField()
     discount_pkr = serializers.SerializerMethodField()
     refunded_total_pkr = serializers.SerializerMethodField()
     net_total_pkr = serializers.SerializerMethodField()
@@ -44,10 +50,20 @@ class OrderSerializer(serializers.ModelSerializer):
             "floor_name_snapshot", "table_name_snapshot", "gross_total_pkr", "discount_pkr", "refunded_total_pkr",
             "net_total_pkr", "cashier_name_snapshot", "shift_id", "payment_method", "points_earned",
             "points_redeemed", "qr_review_token", "items", "created_at", "preparing_at", "ready_at", "paid_at",
+            "server_id", "server_name_snapshot", "claimed_at", "served_at", "served_by_name_snapshot",
+            "paid_total_pkr", "balance_due_pkr", "cancelled_at",
         ]
 
     def get_gross_total_pkr(self, o):
         return pkr(o.gross_total)
+
+    def get_paid_total_pkr(self, o):
+        return pkr(o.paid_total)
+
+    def get_balance_due_pkr(self, o):
+        if o.status not in ("PENDING", "PREPARING", "READY"):
+            return pkr(0)
+        return pkr(max(o.gross_total - o.discount - o.paid_total, 0))
 
     def get_discount_pkr(self, o):
         return pkr(o.discount)
@@ -73,13 +89,14 @@ class KdsOrderSerializer(serializers.ModelSerializer):
         fields = [
             "id", "order_number", "source", "order_type", "status", "kitchen_status", "actor_name_snapshot",
             "actor_role_snapshot", "floor_name_snapshot", "table_name_snapshot", "items", "created_at",
-            "preparing_at", "ready_at",
+            "preparing_at", "ready_at", "server_name_snapshot", "served_at",
         ]
 
     def get_items(self, o):
         return [
             {"id": str(i.id), "menu_item_id": str(i.menu_item_id) if i.menu_item_id else None,
-             "item_name_snapshot": i.item_name_snapshot, "qty": i.qty, "notes": i.notes}
+             "item_name_snapshot": i.item_name_snapshot, "qty": i.qty, "notes": i.notes,
+             "voided": i.voided_at is not None}
             for i in o.items.all()
         ]
 
@@ -92,6 +109,8 @@ class OrderLineInput(serializers.Serializer):
 
 class OrderCreateSerializer(serializers.Serializer):
     order_type = serializers.ChoiceField(choices=["DINE_IN", "TAKEAWAY"], default="DINE_IN")
+    # Made on the device before sending; a retry after a Wi-Fi drop reuses it and never duplicates.
+    client_ref = serializers.RegexField(r"^[A-Za-z0-9_-]{8,64}$", required=False, allow_null=True)
     table_id = serializers.UUIDField(required=False, allow_null=True)
     items = OrderLineInput(many=True)
 
@@ -107,6 +126,25 @@ class AppendItemsSerializer(serializers.Serializer):
 
 class KitchenActionSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=["bump", "recall"])
+    expected = serializers.ChoiceField(choices=["PENDING", "PREPARING", "READY"], required=False)
+
+
+class VoidItemSerializer(serializers.Serializer):
+    item_id = serializers.UUIDField()
+    reason = serializers.CharField(min_length=3, max_length=255)
+
+
+class WaiterRefSerializer(serializers.Serializer):
+    waiter_id = serializers.UUIDField()
+
+
+class MoveSerializer(serializers.Serializer):
+    table_id = serializers.UUIDField()
+
+
+class HandoverSerializer(serializers.Serializer):
+    to_waiter_id = serializers.UUIDField()
+    from_waiter_id = serializers.UUIDField(required=False)
 
 
 class PaySerializer(serializers.Serializer):
@@ -115,6 +153,7 @@ class PaySerializer(serializers.Serializer):
     cash_received_pkr = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False, allow_null=True)
     loyalty_phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     redeem_points = serializers.IntegerField(min_value=0, default=0)
+    amount_pkr = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False, allow_null=True)
 
 
 class RefundSerializer(serializers.Serializer):
