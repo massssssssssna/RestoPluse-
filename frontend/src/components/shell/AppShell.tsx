@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { LogOut, Menu, Mic, Search, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { CommandPalette, type Command } from "./CommandPalette";
 import { cn } from "@/lib/cn";
 import { signOutEverywhere } from "@/lib/useSession";
 
@@ -27,6 +28,7 @@ export function AppShell<K extends string>({
   actions,
   user,
   onAssistant,
+  commands = [],
   children,
 }: {
   nav: NavItem<K>[];
@@ -39,9 +41,26 @@ export function AppShell<K extends string>({
   actions?: ReactNode;
   user: { name: string; role: string };
   onAssistant?: () => void;
+  /** Extra things to find with ⌘K (orders, dishes, people…). Pages in `nav` are added automatically. */
+  commands?: Command[];
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+  const allCommands: Command[] = [
+    ...nav.map((n) => ({ id: `nav-${n.key}`, label: n.label, hint: n.group, group: "Go to", run: () => onNavigate(n.key) })),
+    ...commands,
+  ];
   const groups = Array.from(new Set(nav.map((n) => n.group ?? "")));
 
   const rail = (
@@ -139,11 +158,18 @@ export function AppShell<K extends string>({
               <h1 className="truncate font-display text-[15px] font-semibold tracking-[-0.01em] text-ink sm:text-base">{title}</h1>
               {subtitle && <p className="hidden truncate text-[12px] text-ink-muted sm:block">{subtitle}</p>}
             </div>
-            <div className="hidden h-9 w-56 items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-[13px] text-ink-muted xl:flex">
-              <Search size={14} strokeWidth={1.75} />
+            <button
+              onClick={() => setPalette(true)}
+              className="hidden h-9 w-56 items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-left text-[13px] text-ink-muted hover:border-hairline-strong xl:flex"
+              aria-label="Search (Ctrl+K)"
+            >
+              <Search size={14} strokeWidth={1.75} aria-hidden />
               <span className="flex-1">Search orders, dishes…</span>
               <kbd className="tabular-nums-mono rounded border border-hairline px-1 text-[10px]">⌘K</kbd>
-            </div>
+            </button>
+            <button onClick={() => setPalette(true)} className="rounded-md p-1.5 text-ink-secondary hover:bg-surface xl:hidden" aria-label="Search">
+              <Search size={18} strokeWidth={1.75} />
+            </button>
             {actions}
             {onAssistant && (
               <button
@@ -157,6 +183,7 @@ export function AppShell<K extends string>({
           </div>
         </header>
         <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
+        <CommandPalette open={palette} onClose={() => setPalette(false)} commands={allCommands} />
       </div>
     </div>
   );

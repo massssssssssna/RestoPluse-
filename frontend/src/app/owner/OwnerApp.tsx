@@ -93,6 +93,16 @@ export function OwnerApp() {
         title={titles[view][0]}
         subtitle={titles[view][1]}
         tenantLine="Platform owner console"
+        commands={s.tenants.map((t) => ({
+          id: `t-${t.id}`,
+          label: t.name,
+          hint: `${t.city} · ${t.status.toLowerCase().replace("_", " ")}`,
+          group: "Restaurants",
+          run: () => {
+            go("tenants");
+            setInspect(t.id);
+          },
+        }))}
         user={{ name: me?.name ?? "Platform owner", role: "Platform owner" }}
         onAssistant={() => setAi(true)}
         actions={

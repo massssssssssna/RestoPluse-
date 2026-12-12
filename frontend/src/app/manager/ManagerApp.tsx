@@ -89,6 +89,19 @@ export function ManagerApp() {
         tenantLine={place}
         user={{ name: me?.name ?? "Manager", role: "Restaurant manager" }}
         onAssistant={() => setAi(true)}
+        commands={[
+          ...s.orders.slice(0, 300).map((o) => ({
+            id: `o-${o.id}`,
+            label: `#${o.order_number} · ${o.table_name_snapshot ?? "Takeaway"} · ${o.status.toLowerCase().replace("_", " ")}`,
+            hint: o.server_name_snapshot ?? o.actor_name_snapshot,
+            group: "Orders",
+            run: () => go("history"),
+          })),
+          ...s.menu.map((m) => ({ id: `m-${m.id}`, label: m.name, hint: m.is_available ? m.category_name : "sold out", group: "Dishes", run: () => go("menu") })),
+          ...s.ingredients.map((i) => ({ id: `i-${i.id}`, label: i.name, hint: `${i.current_stock} ${i.unit}`, group: "Stock", run: () => go("inventory") })),
+          ...s.staff.map((u) => ({ id: `u-${u.id}`, label: u.name, hint: u.role.toLowerCase(), group: "Staff", run: () => go("staff") })),
+          ...s.tables.map((t) => ({ id: `t-${t.id}`, label: `Table ${t.name}`, hint: t.assigned_waiter_name ?? t.floor_name, group: "Tables", run: () => go("floors") })),
+        ]}
         railFooter={
           <div className="rounded-md border border-hairline bg-surface px-3 py-2.5">
             <p className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
