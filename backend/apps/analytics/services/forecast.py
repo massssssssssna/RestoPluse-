@@ -56,7 +56,10 @@ def _predict(y, horizon):
         return preds, sd, None
     _, params, level, trend, season, errors = _best(y)
     n = len(y)
-    preds = [level + (h + 1) * trend + season[(n + h) % SEASON] for h in range(horizon)]
+    # Long horizons damp the trend (phi^h), so six months ahead doesn't run away on a short-term slope.
+    phi = 1.0 if horizon <= 14 else 0.97
+    damped = [sum(phi ** i for i in range(1, h + 2)) for h in range(horizon)]
+    preds = [level + damped[h] * trend + season[(n + h) % SEASON] for h in range(horizon)]
     tail = errors[-28:] or errors
     sd = (sum(e * e for e in tail) / max(len(tail) - 1, 1)) ** 0.5
     return preds, sd, params
@@ -65,7 +68,7 @@ def _predict(y, horizon):
 def sales_forecast(tenant, history_days=56, horizon=7):
     """Forecast net sales for today (if not closed yet) and the next days, with an 80% range."""
     history_days = max(14, min(int(history_days), 180))
-    horizon = max(1, min(int(horizon), 14))
+    horizon = max(1, min(int(horizon), 186))
     today = pkt_today()
     start = pkt_day_start(today - timedelta(days=history_days))
     rows = revenue_trend(tenant, start, pkt_day_start(today))  # closed days only

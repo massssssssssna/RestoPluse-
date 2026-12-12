@@ -96,6 +96,39 @@ class SalesForecastView(APIView):
                                                           int_param(p, "days", 7, 1, 14))})
 
 
+class ProfitReportView(_ManagerAnalytics):
+    """GET /api/v1/analytics/profit?range=30d|90d|180d or ?from=&to= — sales, food cost, expenses, profit
+    by day, week and month."""
+
+    def compute(self, request, tenant, start, end):
+        from .services.profit import profit_report
+
+        return profit_report(tenant, start, end)
+
+
+class RangeForecastView(APIView):
+    """GET /api/v1/analytics/forecast-range?days=30 (1..186) — net sales forecast with weekly and monthly
+    totals and a projected profit."""
+
+    permission_classes = [roles(MANAGER)]
+
+    def get(self, request):
+        from .services.profit import long_forecast
+
+        return Response({"data": long_forecast(request.user.tenant, int_param(request.query_params, "days", 30, 1, 186))})
+
+
+class NextHourView(APIView):
+    """GET /api/v1/analytics/next-hour — expected sales in the coming hour."""
+
+    permission_classes = [roles(MANAGER)]
+
+    def get(self, request):
+        from .services.profit import next_hour
+
+        return Response({"data": next_hour(request.user.tenant)})
+
+
 class StatementPdfView(APIView):
     """GET /api/v1/analytics/statement.pdf?from=YYYY-MM-DD&to=YYYY-MM-DD (or ?range=30d) — account statement."""
 

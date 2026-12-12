@@ -14,5 +14,8 @@ urlpatterns = [
     path("forecast", v.ForecastView.as_view()),
     path("sales-forecast", v.SalesForecastView.as_view()),
     path("statement.pdf", v.StatementPdfView.as_view()),
+    path("profit", v.ProfitReportView.as_view()),
+    path("forecast-range", v.RangeForecastView.as_view()),
+    path("next-hour", v.NextHourView.as_view()),
     path("inventory-alerts", v.InventoryAlertsView.as_view()),
 ]
