@@ -45,7 +45,9 @@ class MenuItemSerializer(serializers.ModelSerializer):
         fields = [
             "id", "tenant_id", "category_id", "category_name", "name", "description", "selling_price_pkr",
             "image_url", "prep_minutes", "packaging_cost", "is_available", "is_trending", "dietary_tags", "recipe",
+            "version",
         ]
+        read_only_fields = ["version"]
 
     def validate(self, attrs):
         tenant = self.context["request"].user.tenant

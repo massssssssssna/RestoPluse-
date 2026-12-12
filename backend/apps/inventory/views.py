@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.params import decimal_value, uuid_param
+from apps.core.versioning import VersionedUpdateMixin
 from apps.core.permissions import MANAGER, roles
 
 from . import services
@@ -37,7 +38,7 @@ class IngredientListCreateView(generics.ListCreateAPIView):
         return Response(IngredientSerializer(ing).data, status=status.HTTP_201_CREATED)
 
 
-class IngredientDetailView(generics.RetrieveUpdateDestroyAPIView):
+class IngredientDetailView(VersionedUpdateMixin, generics.RetrieveUpdateDestroyAPIView):
     """Stock levels only change through purchase/adjust so the ledger always adds up."""
 
     serializer_class = IngredientSerializer

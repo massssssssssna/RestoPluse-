@@ -15,9 +15,9 @@ class IngredientSerializer(serializers.ModelSerializer):
         model = Ingredient
         fields = [
             "id", "tenant_id", "name", "unit", "current_stock", "min_reorder_threshold", "weighted_avg_cost_pkr",
-            "status", "opening_unit_cost",
+            "status", "opening_unit_cost", "version",
         ]
-        read_only_fields = ["current_stock"]
+        read_only_fields = ["current_stock", "version"]
 
 
 class PurchaseSerializer(serializers.Serializer):

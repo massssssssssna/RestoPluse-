@@ -1,8 +1,16 @@
+from django.db import transaction
+from django.db.models import F
+from django.shortcuts import get_object_or_404
 from rest_framework import generics
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.audit.services import record_event
 from apps.core.params import uuid_param
-from apps.core.permissions import CASHIER, MANAGER, WAITER, PerMethodRoles
+from apps.core.versioning import VersionedUpdateMixin
+from apps.core.permissions import CASHIER, KDS, MANAGER, WAITER, PerMethodRoles, roles
+from apps.realtime.publish import publish_menu_availability
 
 from .models import MenuCategory, MenuItem
 from .serializers import MenuCategorySerializer, MenuItemPublicSerializer, MenuItemSerializer
@@ -61,7 +69,7 @@ class MenuItemListCreateView(generics.ListCreateAPIView):
         record_event(self.request.user, "MENU_ITEM_CREATED", f"{item.name} @ PKR {item.selling_price}")
 
 
-class MenuItemDetailView(generics.RetrieveUpdateDestroyAPIView):
+class MenuItemDetailView(VersionedUpdateMixin, generics.RetrieveUpdateDestroyAPIView):
     """DELETE archives the dish; old orders keep their own name/price snapshots."""
 
     serializer_class = MenuItemSerializer
@@ -82,3 +90,21 @@ class MenuItemDetailView(generics.RetrieveUpdateDestroyAPIView):
         instance.is_available = False
         instance.save()
         record_event(self.request.user, "MENU_ITEM_ARCHIVED", instance.name)
+
+
+class MenuItemAvailabilityView(APIView):
+    """POST /menu/items/{id}/availability {is_available} — the kitchen can 86 a dish in one tap."""
+
+    permission_classes = [roles(MANAGER, KDS)]
+
+    def post(self, request, pk):
+        item = get_object_or_404(MenuItem, pk=pk, tenant=request.user.tenant, is_active=True)
+        value = request.data.get("is_available")
+        if not isinstance(value, bool):
+            raise ValidationError({"is_available": "Send true or false."})
+        if item.is_available != value:
+            MenuItem.objects.filter(pk=item.pk).update(is_available=value, version=F("version") + 1)
+            record_event(request.user, "MENU_ITEM_AVAILABILITY", f"{item.name} -> {'available' if value else 'sold out'}")
+            transaction.on_commit(lambda: publish_menu_availability(item.tenant_id, item.id, value))
+        item.refresh_from_db()
+        return Response({"id": str(item.id), "is_available": item.is_available, "version": item.version})

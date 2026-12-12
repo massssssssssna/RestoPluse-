@@ -43,3 +43,14 @@ def publish_stock_alerts(tenant_id, ingredients):
     alerts = [{"ingredient_id": str(i.id), "name": i.name, "status": i.stock_status,
                "current_stock": str(i.current_stock), "unit": i.unit} for i in ingredients]
     _send(orders_group(tenant_id), {"event": "stock.alert", "alerts": alerts})
+
+
+def publish_menu_availability(tenant_id, item_id, available):
+    """A dish sold out (86) or came back: waiter pads, kiosks and the KDS update their menus."""
+    from apps.dining.models import DiningTable
+
+    payload = {"event": "menu.availability", "menu_item_id": str(item_id), "is_available": available}
+    _send(orders_group(tenant_id), payload)
+    _send(kds_group(tenant_id), payload)
+    for table_id in DiningTable.objects.filter(tenant_id=tenant_id, is_active=True).values_list("id", flat=True):
+        _send(table_group(table_id), payload)
