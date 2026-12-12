@@ -315,5 +315,51 @@ class WaiterListView(APIView):
     def get(self, request):
         from apps.accounts.models import User
 
+        from apps.dining.models import WaiterShift
+
         waiters = User.objects.filter(tenant=request.user.tenant, role=WAITER, is_active=True).order_by("name")
-        return Response([{"id": str(w.id), "name": w.name} for w in waiters])
+        started = dict(
+            WaiterShift.objects.filter(waiter__in=waiters, ended_at__isnull=True).values_list("waiter_id", "started_at")
+        )
+        return Response([
+            {"id": str(w.id), "name": w.name, "on_shift": w.id in started,
+             "shift_started_at": started[w.id].isoformat() if w.id in started else None}
+            for w in waiters
+        ])
+
+
+class MyShiftView(APIView):
+    """GET /waiters/shift — am I on shift? POST /waiters/shift {"action": "start" | "end"}."""
+
+    permission_classes = [roles(WAITER)]
+    shift_exempt = True
+
+    def get(self, request):
+        from apps.dining.shifts import current_shift, shift_dto
+
+        return Response(shift_dto(current_shift(request.user)))
+
+    def post(self, request):
+        from apps.dining import shifts
+
+        action = request.data.get("action")
+        if action == "start":
+            return Response(shifts.shift_dto(shifts.start_shift(request.user)))
+        if action == "end":
+            shift, orders, calls = shifts.end_shift(request.user)
+            return Response({**shifts.shift_dto(shift), "released_orders": orders, "released_calls": calls})
+        raise ValidationError({"action": "Use start or end."})
+
+
+class EndWaiterShiftView(APIView):
+    """POST /waiters/<id>/end-shift — a manager closes a shift someone forgot to end."""
+
+    permission_classes = [roles(MANAGER)]
+
+    def post(self, request, pk):
+        from apps.dining import shifts
+        from apps.orders.services.floor import _waiter
+
+        waiter = _waiter(request.user, pk, on_shift=False)
+        shift, orders, calls = shifts.end_shift(request.user, waiter)
+        return Response({**shifts.shift_dto(shift), "released_orders": orders, "released_calls": calls})
