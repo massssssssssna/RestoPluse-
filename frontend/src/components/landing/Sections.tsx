@@ -18,6 +18,7 @@ import {
   MonitorSmartphone,
   QrCode,
   ShieldCheck,
+  Sparkles,
   Tablet,
 } from "lucide-react";
 import { Logo, LogoMark } from "@/components/brand/Logo";
@@ -126,11 +127,34 @@ export function Stations() {
               </Link>
             </motion.div>
           ))}
-          <div className="hatch hidden items-end bg-surface p-6 lg:flex">
-            <p className="text-[12.5px] leading-relaxed text-ink-muted">
-              Waiters, cashiers, KDS and tables never see the AI assistant or company-wide money.
-            </p>
-          </div>
+          <motion.div
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, margin: "-60px" }}
+            transition={{ duration: 0.6, delay: 0.24 }}
+          >
+            <Link
+              href="/login"
+              className="group relative flex h-full min-h-[230px] flex-col justify-between bg-ink p-6 text-[#F8F7F4] transition-colors hover:bg-[#1F1F22]"
+            >
+              <div className="flex items-start justify-between">
+                <span className="flex size-10 items-center justify-center rounded-md border border-white/15 bg-white/[0.06]">
+                  <Sparkles size={18} strokeWidth={1.6} className="text-[#E2B49B]" />
+                </span>
+                <span className="tabular-nums-mono text-[10.5px] uppercase tracking-[0.14em] text-white/45">One sign-in</span>
+              </div>
+              <div>
+                <p className="text-[11.5px] text-white/50">Owner &amp; manager only</p>
+                <h3 className="mt-1 font-display text-lg font-semibold tracking-[-0.01em]">AI assistant, in Roman Urdu too</h3>
+                <p className="mt-2 max-w-sm text-[13.5px] leading-relaxed text-white/65">
+                  Ask &ldquo;aaj kitni sale hui?&rdquo; by text or voice. Staff screens never see it, or company-wide money.
+                </p>
+                <span className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-[#F8F7F4] px-4 text-[13px] font-semibold text-ink transition-colors group-hover:bg-white">
+                  Sign in to try it <ArrowUpRight size={14} />
+                </span>
+              </div>
+            </Link>
+          </motion.div>
         </div>
       </div>
     </section>
@@ -326,30 +350,31 @@ export function LedgerDemo() {
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
         <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
           <Reveal>
-            <Eyebrow n="04">Immutable ledger</Eyebrow>
+            <Eyebrow n="04">Honest records</Eyebrow>
             <h2 className="font-serif-display mt-5 text-[clamp(2.4rem,5vw,4.4rem)] leading-[0.98] text-ink">
-              Abdullah left.
+              Staff change.
               <br />
-              <span className="italic">His receipts didn&apos;t change.</span>
+              <span className="italic">Bills don&apos;t.</span>
             </h2>
             <p className="mt-6 max-w-md text-[15px] leading-relaxed text-ink-secondary">
-              Live accounts can be renamed, reassigned or switched off. Paid orders, refunds and stock
-              movements are append-only snapshots. Nobody can delete a paid bill, not even the owner.
+              When a cashier leaves, the manager can hand the login to someone new. Every bill already paid
+              keeps the name of the person who actually served it, so sales, refunds and cash counts still add
+              up per person. Nobody can edit or delete a paid bill, not even the owner.
             </p>
             <button
               onClick={() => setReassigned((v) => !v)}
               className="mt-8 inline-flex h-11 items-center gap-2 rounded-md bg-ink px-4 text-sm font-semibold text-white transition-colors hover:bg-[#2a2a2d]"
             >
-              {reassigned ? "Undo reassignment" : "Reassign account #14 to Hamza"}
+              {reassigned ? "Undo" : "Abdullah leaves: give his login to Hamza"}
             </button>
           </Reveal>
 
           <Reveal delay={0.1}>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-lg border border-hairline bg-canvas p-5">
-                <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Store A · live login</p>
+                <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Staff login · can change</p>
                 <div className="mt-4 rounded-md border border-hairline bg-surface p-4">
-                  <p className="tabular-nums-mono text-[11px] text-ink-muted">Staff account #14 · CASHIER</p>
+                  <p className="tabular-nums-mono text-[11px] text-ink-muted">Cashier login #14</p>
                   <motion.p
                     key={reassigned ? "h" : "a"}
                     initial={{ opacity: 0, y: 8 }}
@@ -362,20 +387,30 @@ export function LedgerDemo() {
                     {reassigned ? "hamza@grill.pk" : "abdullah@grill.pk"}
                   </p>
                 </div>
-                <p className="mt-3 text-[12px] text-ink-muted">Mutable · soft-delete only</p>
+                <p className="mt-3 text-[12px] text-ink-muted">{reassigned ? "Same login, new person from today" : "Rename, hand over or switch off"}</p>
               </div>
               <div className="rounded-lg border border-ink bg-ink p-5 text-white">
                 <p className="tabular-nums-mono flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/50">
-                  <ShieldCheck size={12} /> Store B · frozen
+                  <ShieldCheck size={12} /> Paid bills · locked
                 </p>
                 <div className="mt-4 rounded-md border border-white/10 bg-white/[0.04] p-4">
-                  <p className="tabular-nums-mono text-[11px] text-white/50">Order #RP-1042 · PAID</p>
+                  <p className="tabular-nums-mono text-[11px] text-white/50">#RP-1042 · paid 3 Nov</p>
                   <p className="mt-1 font-display text-xl font-semibold">Abdullah</p>
-                  <p className="tabular-nums-mono mt-0.5 text-[12px] text-white/60">Mutton Karahi Full · PKR 2,950</p>
-                  <p className="tabular-nums-mono text-[12px] text-white/60">Ground Floor · T-05</p>
+                  <p className="tabular-nums-mono mt-0.5 text-[12px] text-white/60">Mutton Karahi · PKR 2,950</p>
                 </div>
+                <motion.div
+                  initial={false}
+                  animate={{ height: reassigned ? "auto" : 0, opacity: reassigned ? 1 : 0, marginTop: reassigned ? 10 : 0 }}
+                  className="overflow-hidden rounded-md border border-white/10 bg-white/[0.04]"
+                >
+                  <div className="p-4">
+                    <p className="tabular-nums-mono text-[11px] text-white/50">#RP-1043 · paid today</p>
+                    <p className="mt-1 font-display text-xl font-semibold">Hamza Iqbal</p>
+                    <p className="tabular-nums-mono mt-0.5 text-[12px] text-white/60">Chicken Biryani · PKR 650</p>
+                  </div>
+                </motion.div>
                 <p className="mt-3 text-[12px] text-white/50">
-                  {reassigned ? "UPDATE blocked · SQLSTATE 42501" : "Append-only · trigger protected"}
+                  {reassigned ? "Old bill still says Abdullah. New bills say Hamza." : "Written once, never edited"}
                 </p>
               </div>
             </div>
