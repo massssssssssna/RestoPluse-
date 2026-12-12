@@ -1,0 +1,12 @@
+Django>=5.2,<6.0
+djangorestframework>=3.16,<4
+djangorestframework-simplejwt>=5.5,<6
+drf-spectacular>=0.28
+django-cors-headers>=4.6
+django-environ>=0.12
+channels>=4.2,<5
+channels-redis>=4.2
+daphne>=4.1
+psycopg[binary]>=3.2
+python-dateutil>=2.9
+anthropic>=0.70
