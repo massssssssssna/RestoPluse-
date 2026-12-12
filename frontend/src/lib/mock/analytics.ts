@@ -55,6 +55,9 @@ export interface DailyPoint {
   refundCount: number;
 }
 
+/** Days of synthetic demo history (enough for a 6-month report plus its forecast training window). */
+export const HISTORY_DAYS = 400;
+
 export function dailySeries(s: DemoState, now: number, days: number): DailyPoint[] {
   const liveRevenue = s.live?.analytics?.revenue;
   if (liveRevenue?.length) {
@@ -66,10 +69,11 @@ export function dailySeries(s: DemoState, now: number, days: number): DailyPoint
   const out: DailyPoint[] = [];
   // Pre-roll the generator so series are identical regardless of `days`
   const history: { gross: number; orders: number; refunds: number; refundCount: number }[] = [];
-  for (let i = 0; i < 120; i++) {
-    const dow = new Date(todayStart - (120 - i) * DAY + 5 * 3_600_000).getUTCDay();
+  for (let i = 0; i < HISTORY_DAYS; i++) {
+    const dow = new Date(todayStart - (HISTORY_DAYS - i) * DAY + 5 * 3_600_000).getUTCDay();
     const weekend = dow === 5 || dow === 6 || dow === 0 ? 1.28 : 1;
-    const trend = 1 + i * 0.0022;
+    // Slow growth over the last ~4 months, flat before that (so a 6-month report stays believable).
+    const trend = 1 + Math.max(0, i - (HISTORY_DAYS - 120)) * 0.0022;
     const orders = Math.round((58 + rand() * 26) * weekend * trend);
     const gross = Math.round(orders * (1480 + rand() * 260));
     const refundCount = rand() > 0.62 ? 1 + Math.floor(rand() * 2.2) : 0;
@@ -83,7 +87,7 @@ export function dailySeries(s: DemoState, now: number, days: number): DailyPoint
       const t = todayTotals(s, now);
       out.push({ day: new Date(start).toISOString(), label: "Today", gross: t.gross, refunds: t.refunds, net: t.net, orders: t.paidCount, refundCount: t.refundCount });
     } else {
-      const h = history[120 - d];
+      const h = history[HISTORY_DAYS - d];
       out.push({ day: new Date(start).toISOString(), label, gross: h.gross, refunds: h.refunds, net: h.gross - h.refunds, orders: h.orders, refundCount: h.refundCount });
     }
   }
