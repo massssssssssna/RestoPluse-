@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.core.fields import PasswordField
+
 from .models import DiningTable, Floor, TableRequest
 
 
@@ -44,12 +46,12 @@ class TableCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=40)
     seats = serializers.IntegerField(min_value=1, max_value=40)
     kiosk_email = serializers.EmailField()
-    kiosk_password = serializers.CharField(min_length=8, write_only=True)
+    kiosk_password = PasswordField()
 
 
 class KioskCredentialSerializer(serializers.Serializer):
     kiosk_email = serializers.EmailField(required=False)
-    kiosk_password = serializers.CharField(min_length=8, write_only=True)
+    kiosk_password = PasswordField()
 
 
 class TableRequestSerializer(serializers.ModelSerializer):

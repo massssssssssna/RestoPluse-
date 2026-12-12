@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.core.fields import PasswordField
+
 from .models import User
 
 STAFF_ROLES = ("WAITER", "CASHIER", "KDS")
@@ -34,7 +36,7 @@ class StaffSerializer(serializers.ModelSerializer):
     """StaffAccountDTO."""
 
     tenant_id = serializers.UUIDField(read_only=True)
-    password = serializers.CharField(write_only=True, min_length=8, required=False)
+    password = PasswordField(required=False)
 
     class Meta:
         model = User
@@ -68,4 +70,4 @@ class StaffSerializer(serializers.ModelSerializer):
 
 
 class PasswordSerializer(serializers.Serializer):
-    password = serializers.CharField(min_length=8, write_only=True)
+    password = PasswordField()

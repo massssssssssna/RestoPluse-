@@ -70,3 +70,27 @@ class LockoutTests(ApiTestCase):
         for _ in range(5):
             self._login("wrong-pass")
         self.assertEqual(self._login(PASSWORD).status_code, 200)
+
+
+class PasswordRuleTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.r = make_restaurant()
+        self.manager = self.client_for(self.r["users"]["MANAGER"])
+
+    def _staff(self, password):
+        body = {"name": "New Waiter", "email": "new@sg.pk", "role": "WAITER", "password": password}
+        return self.manager.post("/api/v1/staff/", body, format="json")
+
+    def test_common_and_numeric_passwords_are_refused(self):
+        for weak in ("password", "12345678", "qwerty123", "short"):
+            self.assertEqual(self._staff(weak).status_code, 400, weak)
+
+    def test_strong_password_is_accepted(self):
+        self.assertEqual(self._staff("Karahi-Night-42").status_code, 201)
+
+    def test_weak_kiosk_password_is_refused(self):
+        res = self.manager.post("/api/v1/dining/tables/", {
+            "floor_id": str(self.r["table"].floor_id), "name": "T-09", "seats": 4,
+            "kiosk_email": "t09@sg.pk", "kiosk_password": "11111111"}, format="json")
+        self.assertEqual(res.status_code, 400)

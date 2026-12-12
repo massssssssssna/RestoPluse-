@@ -143,7 +143,7 @@ class KdsCardinalityTests(ApiTestCase):
     def test_second_active_kds_is_rejected(self):
         r = make_restaurant()
         manager = self.client_for(r["users"]["MANAGER"])
-        res = manager.post("/api/v1/staff/", {"name": "Second KDS", "email": "kds2@sg.pk", "role": "KDS", "password": "password123"}, format="json")
+        res = manager.post("/api/v1/staff/", {"name": "Second KDS", "email": "kds2@sg.pk", "role": "KDS", "password": "Kitchen-Screen-2"}, format="json")
         self.assertEqual(res.status_code, 409)
         self.assertEqual(res.json()["error"]["code"], "KDS_LIMIT_REACHED")
 

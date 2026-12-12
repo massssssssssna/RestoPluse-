@@ -2,6 +2,7 @@ from dateutil.relativedelta import relativedelta
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.core.fields import PasswordField
 
 from .models import Tenant, TenantLifecycleLog
 
@@ -69,7 +70,7 @@ class TenantCreateSerializer(serializers.Serializer):
     contact_phone = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
     manager_name = serializers.CharField(max_length=120)
     manager_email = serializers.EmailField()
-    manager_password = serializers.CharField(min_length=8, write_only=True)
+    manager_password = PasswordField()
     registered_at = serializers.DateTimeField(required=False)
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
     expiry_preset = serializers.CharField(required=False, allow_blank=True)
@@ -88,7 +89,7 @@ class ExtendSerializer(serializers.Serializer):
 
 
 class ResetPasswordSerializer(serializers.Serializer):
-    password = serializers.CharField(min_length=8, write_only=True)
+    password = PasswordField()
 
 
 class LifecycleSerializer(serializers.ModelSerializer):
