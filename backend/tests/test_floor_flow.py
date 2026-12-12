@@ -193,6 +193,15 @@ class FloorFlowTests(ApiTestCase):
         self.assertEqual(self.waiter.post(f"/api/v1/menu/items/{self.r['karahi'].id}/availability",
                                           {"is_available": True}, format="json").status_code, 403)
 
+    def test_kitchen_menu_lists_sold_out_dishes_without_prices(self):
+        self.kds.post(f"/api/v1/menu/items/{self.r['karahi'].id}/availability", {"is_available": False}, format="json")
+        res = self.kds.get("/api/v1/menu/items/kitchen")
+        self.assertEqual(res.status_code, 200)
+        karahi = next(m for m in res.data if m["id"] == str(self.r["karahi"].id))
+        self.assertFalse(karahi["is_available"])
+        self.assertNotIn("price", str(res.data).lower())
+        self.assertEqual(self.waiter.get("/api/v1/menu/items/kitchen").status_code, 403)
+
     def test_stale_version_gets_409_with_current_copy(self):
         url = f"/api/v1/menu/items/{self.r['naan'].id}/"
         v = self.manager.get(url).data["version"]

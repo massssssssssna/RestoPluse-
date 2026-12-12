@@ -108,3 +108,21 @@ class MenuItemAvailabilityView(APIView):
             transaction.on_commit(lambda: publish_menu_availability(item.tenant_id, item.id, value))
         item.refresh_from_db()
         return Response({"id": str(item.id), "is_available": item.is_available, "version": item.version})
+
+
+class KitchenMenuView(APIView):
+    """GET /menu/items/kitchen — every dish with its sold-out flag, no prices (the KDS never sees money)."""
+
+    permission_classes = [roles(MANAGER, KDS)]
+
+    def get(self, request):
+        items = (
+            MenuItem.objects.filter(tenant=request.user.tenant, is_active=True)
+            .select_related("category")
+            .order_by("category__display_order", "name")
+        )
+        return Response([
+            {"id": str(m.id), "name": m.name, "category_id": str(m.category_id), "category_name": m.category.name,
+             "is_available": m.is_available}
+            for m in items
+        ])
