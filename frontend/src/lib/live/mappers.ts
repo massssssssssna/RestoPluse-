@@ -49,6 +49,8 @@ export function toRequest(r: Json): TableRequest {
     kind: r.kind as TableRequest["kind"],
     created_at: String(r.created_at),
     resolved: Boolean(r.resolved),
+    claimed_by_id: (r.claimed_by_id as string | null) ?? null,
+    claimed_by_name: (r.claimed_by_name as string | null) ?? null,
   };
 }
 

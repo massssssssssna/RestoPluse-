@@ -107,6 +107,9 @@ export interface DiningTableDTO {
   status: TableVisualStatus;
   active_order_id: string | null;
   is_active: boolean;
+  /** The waiter whose section this table is in. */
+  assigned_waiter_id?: string | null;
+  assigned_waiter_name?: string | null;
 }
 
 export interface TableKioskSessionDTO {
@@ -151,6 +154,8 @@ export interface MenuItemDTO {
   is_trending?: boolean;
   dietary_tags?: string[];
   recipe: RecipeLineDTO[];
+  /** Bumped on every edit; sent back as If-Match so two managers can't overwrite each other. */
+  version?: number;
 }
 
 export interface IngredientDTO {
@@ -186,6 +191,12 @@ export interface OrderItemSnapshotDTO {
   unit_price_snapshot?: string; // Strictly omitted on /kitchen KDS payloads
   line_total_pkr?: string; // Strictly omitted on /kitchen KDS payloads
   notes?: string;
+  /** Set when a dish was removed after ordering (kept on the bill as history, not charged). */
+  voided_at?: string | null;
+  void_reason?: string | null;
+  voided_by_name?: string | null;
+  /** KDS payload only: a plain flag instead of the void details. */
+  voided?: boolean;
 }
 
 export interface OrderSnapshotDTO {
@@ -212,6 +223,18 @@ export interface OrderSnapshotDTO {
   preparing_at?: string | null;
   ready_at?: string | null;
   paid_at?: string | null;
+  /** Floor ownership: the waiter who serves this order (null = nobody has taken it yet). */
+  table_id?: string | null;
+  server_id?: string | null;
+  server_name_snapshot?: string | null;
+  claimed_at?: string | null;
+  served_at?: string | null;
+  served_by_name_snapshot?: string | null;
+  /** Split bills: what has been paid so far and what is still owed. */
+  paid_total_pkr?: string;
+  balance_due_pkr?: string;
+  cancelled_at?: string | null;
+  payment_method?: string | null;
 }
 
 export interface CashierShiftDTO {

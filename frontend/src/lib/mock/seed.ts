@@ -51,6 +51,9 @@ export interface TableRequest {
   kind: "CALL_WAITER" | "REQUEST_BILL";
   created_at: string;
   resolved: boolean;
+  /** The waiter who said "On my way". */
+  claimed_by_id?: string | null;
+  claimed_by_name?: string | null;
 }
 
 export interface ReviewTokenRecord {
@@ -91,6 +94,8 @@ export interface DemoState {
   requests: TableRequest[];
   reviewTokens: ReviewTokenRecord[];
   orderSeq: number;
+  /** Active waiters (id + name) for handover and table sections. */
+  waiters?: { id: string; name: string }[];
   /** Live (django) mode only: server analytics and load state. */
   live?: { ready: boolean; analytics: LiveAnalytics | null };
 }
@@ -258,6 +263,10 @@ export function buildSeed(anchor: number): DemoState {
     ["f_family", 6, [6, 8, 6, 10, 4, 6]],
     ["f_roof", 5, [4, 2, 4, 6, 4]],
   ];
+  const SECTION: Record<string, { id: string; name: string }> = {
+    f_ground: { id: "u_w1", name: "Ali Raza" },
+    f_family: { id: "u_w2", name: "Usman Tariq" },
+  };
   const tables: DiningTableDTO[] = [];
   let tableCounter = 1;
   for (const [floorId, count, seats] of tableSpec) {
@@ -275,6 +284,10 @@ export function buildSeed(anchor: number): DemoState {
         status: "AVAILABLE",
         active_order_id: null,
         is_active: true,
+        // Sections: Ali has the ground floor, Usman the family hall. The roof has no section,
+        // so kiosk orders there wait in "Unclaimed" until someone taps "I'll take it".
+        assigned_waiter_id: SECTION[floorId]?.id ?? null,
+        assigned_waiter_name: SECTION[floorId]?.name ?? null,
       });
       tableCounter++;
     }
@@ -406,6 +419,7 @@ export function buildSeed(anchor: number): DemoState {
 
   let seq = 1100;
   const orders: OrderSnapshotDTO[] = [];
+  const WAITER_IDS: Record<string, string> = { "Ali Raza": "u_w1", "Usman Tariq": "u_w2", "Sana Javed": "u_w3" };
   const mk = (o: {
     source: OrderSnapshotDTO["source"];
     type?: OrderSnapshotDTO["order_type"];
@@ -453,6 +467,14 @@ export function buildSeed(anchor: number): DemoState {
       preparing_at: o.prepMinAgo !== undefined ? ago(o.prepMinAgo) : null,
       ready_at: o.readyMinAgo !== undefined ? ago(o.readyMinAgo) : null,
       paid_at: o.paidMinAgo !== undefined ? ago(o.paidMinAgo) : null,
+      table_id: tb?.id ?? null,
+      // The waiter who took it serves it; kiosk orders go to the table's section waiter.
+      server_id: o.role === "WAITER" ? (WAITER_IDS[o.actor] ?? null) : (tb?.assigned_waiter_id ?? null),
+      server_name_snapshot: o.role === "WAITER" ? o.actor : (tb?.assigned_waiter_name ?? null),
+      claimed_at: o.role === "WAITER" || tb?.assigned_waiter_id ? ago(o.createdMinAgo) : null,
+      served_at: o.paidMinAgo !== undefined ? ago(o.paidMinAgo + 5) : null,
+      paid_total_pkr: o.paidMinAgo !== undefined ? (gross - discount).toFixed(2) : "0.00",
+      balance_due_pkr: o.paidMinAgo !== undefined ? "0.00" : (gross - discount).toFixed(2),
     };
     orders.push(order);
     if (tb && ["PENDING", "PREPARING", "READY"].includes(o.status)) {

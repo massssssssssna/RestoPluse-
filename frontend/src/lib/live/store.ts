@@ -7,7 +7,7 @@
  * - Django Channels pushes order / table-request events; a slow poll covers any missed event.
  */
 import { useSyncExternalStore } from "react";
-import { api, notify, notifyError, rows } from "@/lib/api/client";
+import { api, ApiClientError, backendFetch, notify, notifyError, rows } from "@/lib/api/client";
 import type { DemoState, LoyaltyCustomer } from "@/lib/mock/seed";
 import type { Actor, DraftLine } from "@/lib/mock/store";
 import type {
@@ -101,7 +101,7 @@ export function useSocketStatus(): SocketStatus {
 type Key =
   | "categories" | "menu" | "kioskMenu" | "floors" | "tables" | "requests" | "orders" | "kds" | "kiosk"
   | "ingredients" | "ledger" | "refunds" | "shifts" | "expenses" | "reviews" | "audit" | "staff"
-  | "tenants" | "lifecycle" | "analytics" | "myTenant";
+  | "tenants" | "lifecycle" | "analytics" | "myTenant" | "waiters" | "kitchenMenu";
 
 const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
   categories: async () => ({ categories: rows(await api.get<Page<MenuCategoryDTO>>("menu/categories/")) }),
@@ -117,6 +117,15 @@ const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
   floors: async () => ({ floors: rows(await api.get<Page<FloorDTO>>("dining/floors/")) }),
   tables: async () => ({ tables: rows(await api.get<Page<DiningTableDTO>>("dining/tables/")) }),
   requests: async () => ({ requests: (await api.get<Json[]>("dining/requests/")).map(toRequest) }),
+  kitchenMenu: async () => {
+    const items = await api.get<Json[]>("menu/items/kitchen");
+    return {
+      menu: items.map((m) =>
+        toMenuItem({ ...m, tenant_id: "", description: "", selling_price_pkr: "0.00", image_url: "", prep_minutes: 0, packaging_cost: "0.00", is_trending: false, dietary_tags: [], recipe: [] })
+      ),
+    };
+  },
+  waiters: async () => ({ waiters: await api.get<{ id: string; name: string }[]>("waiters/") }),
   orders: async () => ({ orders: (await api.get<Json[]>("orders/?limit=400")).map((o) => toOrder(o)) }),
   kds: async () => ({ orders: (await api.get<Json[]>("kds/tickets")).map((o) => toOrder(o, true)) }),
   kiosk: async () => {
@@ -199,12 +208,12 @@ const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
 const PLAN: Record<UserRole, { first: Key[]; poll: Key[] }> = {
   PLATFORM_OWNER: { first: ["tenants", "lifecycle", "audit"], poll: ["tenants"] },
   MANAGER: {
-    first: ["myTenant", "categories", "menu", "floors", "tables", "requests", "orders", "ingredients", "ledger", "refunds", "shifts", "expenses", "reviews", "audit", "staff", "analytics"],
+    first: ["myTenant", "categories", "menu", "floors", "tables", "requests", "orders", "ingredients", "ledger", "refunds", "shifts", "expenses", "reviews", "audit", "staff", "waiters", "analytics"],
     poll: ["orders", "tables", "ingredients"],
   },
-  WAITER: { first: ["categories", "menu", "floors", "tables", "requests", "orders"], poll: ["tables", "requests", "orders"] },
+  WAITER: { first: ["categories", "menu", "floors", "tables", "requests", "orders", "waiters"], poll: ["tables", "requests", "orders"] },
   CASHIER: { first: ["categories", "menu", "requests", "orders", "refunds", "shifts"], poll: ["requests", "orders"] },
-  KDS: { first: ["kds"], poll: ["kds"] },
+  KDS: { first: ["kds", "kitchenMenu"], poll: ["kds"] },
   TABLE_CUSTOMER: { first: ["kioskMenu", "kiosk"], poll: ["kiosk"] },
 };
 
@@ -261,8 +270,15 @@ export async function startLive(user: SessionUserDTO) {
 
   if (user.tenant_id && user.role !== "PLATFORM_OWNER") {
     const path = user.role === "KDS" ? `/ws/kds/${user.tenant_id}/` : `/ws/orders/${user.tenant_id}/`;
+    let wasOffline = false;
     stopFns.push(
       openSocket(path, onSocketEvent, (st) => {
+        // Back online after a drop: events sent while we were away are lost, so reload what this screen shows.
+        if (st === "offline") wasOffline = true;
+        if (st === "live" && wasOffline) {
+          wasOffline = false;
+          void load(plan.poll);
+        }
         socketStatus = st;
         emit();
       })
@@ -306,6 +322,13 @@ function onSocketEvent(e: SocketEvent) {
     if (role === "WAITER" || role === "MANAGER") refetchSoon("tables");
   }
   if (e.event === "stock.alert" && role === "MANAGER") refetchSoon("ingredients");
+  if (e.event === "menu.availability") {
+    const raw = e as unknown as { menu_item_id: string; is_available: boolean };
+    const known = state.menu.some((m) => m.id === raw.menu_item_id);
+    if (known) patch({ menu: state.menu.map((m) => (m.id === raw.menu_item_id ? { ...m, is_available: raw.is_available } : m)) });
+    // Pads only list dishes that are on; a dish coming back needs a fresh copy.
+    else if (raw.is_available) refetchSoon(role === "TABLE_CUSTOMER" ? "kioskMenu" : role === "KDS" ? "kitchenMenu" : "menu");
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -329,6 +352,36 @@ async function run<T>(fn: () => Promise<T>, after: Key[] = []): Promise<T | null
   }
 }
 
+async function kitchenAction(orderId: string, action: "bump" | "recall", expected?: OrderSnapshotDTO["status"]) {
+  const body: Json = { action };
+  if (expected && ["PENDING", "PREPARING", "READY"].includes(expected)) body.expected = expected;
+  try {
+    const t = await api.post<Json>(`orders/${orderId}/kitchen`, body);
+    upsertOrder(toOrder(t, session?.role === "KDS"));
+  } catch (err) {
+    if (err instanceof ApiClientError && err.code === "STALE_STATE") {
+      notify({ tone: "info", text: "Another screen already moved this ticket. Showing the latest." });
+      void load([session?.role === "KDS" ? "kds" : "orders"]);
+      return;
+    }
+    notifyError(err);
+  }
+}
+
+/** POST an order action and put the fresh order in the list. On a 409 we reload so the screen shows the truth. */
+async function orderAction(path: string, body?: Json, after: Key[] = []) {
+  try {
+    const order = toOrder(await api.post<Json>(path, body));
+    upsertOrder(order);
+    if (after.length) void load(after);
+    return order;
+  } catch (err) {
+    notifyError(err);
+    if (err instanceof ApiClientError && err.status === 409) void load([session?.role === "TABLE_CUSTOMER" ? "kiosk" : "orders"]);
+    return null;
+  }
+}
+
 export const live = {
   reset() {
     notify({ tone: "info", text: "Live data comes from the server. Use `python manage.py seed_demo` on an empty database to reset it." });
@@ -339,30 +392,82 @@ export const live = {
     if (!items.length) return null;
     const body: Json = { order_type: input.orderType, items };
     if (input.orderType === "DINE_IN" && input.tableId && session?.role !== "TABLE_CUSTOMER") body.table_id = input.tableId;
+    // Made once per tap. If the Wi-Fi drops mid-send we retry with the same ref and the server
+    // hands back the first order instead of cooking it twice.
+    body.client_ref = crypto.randomUUID().replace(/-/g, "");
+    const send = async () => {
+      try {
+        return await api.post<Json>("orders/", body);
+      } catch (err) {
+        if (err instanceof TypeError) {
+          await new Promise((r) => setTimeout(r, 1200));
+          return api.post<Json>("orders/", body);
+        }
+        throw err;
+      }
+    };
     return run(async () => {
-      const order = toOrder(await api.post<Json>("orders/", body));
+      const order = toOrder(await send());
       upsertOrder(order);
       return order;
     }, session?.role === "TABLE_CUSTOMER" ? ["kiosk"] : ["tables"]);
   },
 
-  async bumpOrder(orderId: string) {
-    await run(async () => {
-      const t = await api.post<Json>(`orders/${orderId}/kitchen`, { action: "bump" });
-      upsertOrder(toOrder(t, session?.role === "KDS"));
-    });
+  /** `expected` is the state the cook saw; if another screen moved it first the server says so (409). */
+  async bumpOrder(orderId: string, expected?: OrderSnapshotDTO["status"]) {
+    await kitchenAction(orderId, "bump", expected);
   },
 
-  async recallOrder(orderId: string) {
+  async recallOrder(orderId: string, expected?: OrderSnapshotDTO["status"]) {
+    await kitchenAction(orderId, "recall", expected);
+  },
+
+  /* ---------------- Floor: who serves what ---------------- */
+
+  async claimOrder(orderId: string) {
+    await orderAction(`orders/${orderId}/claim`);
+  },
+  async releaseOrder(orderId: string) {
+    await orderAction(`orders/${orderId}/release`);
+  },
+  async assignOrder(orderId: string, waiterId: string) {
+    await orderAction(`orders/${orderId}/assign`, { waiter_id: waiterId });
+  },
+  async serveOrder(orderId: string) {
+    await orderAction(`orders/${orderId}/serve`);
+  },
+  async moveOrder(orderId: string, tableId: string) {
+    await orderAction(`orders/${orderId}/move`, { table_id: tableId }, ["tables"]);
+  },
+  async voidItem(orderId: string, itemId: string, reason: string) {
+    await orderAction(`orders/${orderId}/void`, { item_id: itemId, reason }, session?.role === "TABLE_CUSTOMER" ? ["kiosk"] : ["tables"]);
+  },
+  async handover(toWaiterId: string, fromWaiterId?: string) {
+    const body: Json = { to_waiter_id: toWaiterId };
+    if (fromWaiterId) body.from_waiter_id = fromWaiterId;
+    const out = await run(() => api.post<Json>("waiters/handover", body), ["orders", "tables", "requests"]);
+    if (out) notify({ tone: "info", text: "Tables, open orders and calls handed over." });
+  },
+  async claimRequest(id: string) {
     await run(async () => {
-      const t = await api.post<Json>(`orders/${orderId}/kitchen`, { action: "recall" });
-      upsertOrder(toOrder(t, session?.role === "KDS"));
+      const req = toRequest(await api.post<Json>(`dining/requests/${id}/claim`));
+      patch({ requests: state.requests.map((r) => (r.id === req.id ? req : r)) });
+    }, ["requests"]);
+  },
+  async assignTableWaiter(tableId: string, waiterId: string | null) {
+    await run(() => api.patch(`dining/tables/${tableId}/`, { assigned_waiter_id: waiterId }), ["tables", "audit"]);
+  },
+  /** Sold out ("86") or back on: kitchen and manager. Every pad and kiosk updates over the socket. */
+  async setDishAvailability(menuId: string, available: boolean) {
+    await run(async () => {
+      await api.post(`menu/items/${menuId}/availability`, { is_available: available });
+      patch({ menu: state.menu.map((m) => (m.id === menuId ? { ...m, is_available: available } : m)) });
     });
   },
 
   async payOrder(
     orderId: string,
-    opts: { discount: number; cashier: string; method: "CASH" | "CARD"; loyaltyPhone?: string; redeemPoints?: number; received?: number }
+    opts: { discount: number; cashier: string; method: "CASH" | "CARD"; loyaltyPhone?: string; redeemPoints?: number; received?: number; amount?: number }
   ): Promise<string | null> {
     const redeem = opts.redeemPoints ?? 0;
     const body: Json = {
@@ -372,11 +477,14 @@ export const live = {
     };
     if (opts.loyaltyPhone) body.loyalty_phone = opts.loyaltyPhone;
     if (opts.method === "CASH" && opts.received !== undefined) body.cash_received_pkr = opts.received.toFixed(2);
+    // Split bill: pay only part now; the order stays open until the balance is zero.
+    if (opts.amount !== undefined) body.amount_pkr = opts.amount.toFixed(2);
     // One key per click: a double-click or retry can never charge twice.
     const key = crypto.randomUUID();
     return run(async () => {
       const order = toOrder(await api.post<Json>(`orders/${orderId}/pay`, body, { "Idempotency-Key": key }));
       upsertOrder(order);
+      if (order.status !== "PAID") return "PART_PAID";
       return order.qr_review_token ?? "";
     }, ["shifts", "requests"]);
   },
@@ -511,11 +619,19 @@ export const live = {
   async toggleMenuItem(menuId: string) {
     const m = state.menu.find((x) => x.id === menuId);
     if (!m) return;
-    await run(() => api.patch(`menu/items/${menuId}/`, { is_available: !m.is_available }), ["menu"]);
+    await live.setDishAvailability(menuId, !m.is_available);
   },
 
   async updateMenuPrice(menuId: string, price: number) {
-    await run(() => api.patch(`menu/items/${menuId}/`, { selling_price_pkr: price.toFixed(2) }), ["menu", "audit"]);
+    const m = state.menu.find((x) => x.id === menuId);
+    // If-Match: if another manager changed this dish since we loaded it, the server refuses (409) and we reload.
+    const headers: HeadersInit = m?.version !== undefined ? { "If-Match": String(m.version) } : {};
+    await run(
+      () => backendFetch(`menu/items/${menuId}/`, { method: "PATCH", body: JSON.stringify({ selling_price_pkr: price.toFixed(2) }), headers }),
+      ["menu", "audit"]
+    ).then((ok) => {
+      if (ok === null) void load(["menu"]);
+    });
   },
 
   async receiveStock(ingredientId: string, qty: number, unitCost: number, actor?: string) {

@@ -16,9 +16,11 @@ import type {
   TenantDTO,
   UserRole,
 } from "@/lib/types/domain";
+import { notify } from "@/lib/api/client";
+import { NAME_COOKIE, ROLE_COOKIE } from "@/lib/session";
 import { ACTIVE_TENANT_ID, buildSeed, SERVER_ANCHOR, type DemoState } from "./seed";
 
-const KEY = "rp-demo-state-v3";
+const KEY = "rp-demo-state-v4";
 const listeners = new Set<() => void>();
 let state: DemoState | null = null;
 const serverState = buildSeed(SERVER_ANCHOR);
@@ -127,6 +129,34 @@ function recalcTable(s: DemoState, tableId: string | null | undefined) {
   else tb.status = "OCCUPIED";
 }
 
+/** Who is using this tab (mock mode keeps the demo login in two plain cookies). */
+function me(s: DemoState): { id: string; name: string; role: UserRole } {
+  const read = (k: string) => {
+    const hit = document.cookie.split("; ").find((c) => c.startsWith(`${k}=`));
+    return hit ? decodeURIComponent(hit.slice(k.length + 1)) : "";
+  };
+  const name = read(NAME_COOKIE);
+  const role = (read(ROLE_COOKIE) || "WAITER") as UserRole;
+  const staff = s.staff.find((u) => u.name === name);
+  return { id: staff?.id ?? `u_${role.toLowerCase()}`, name, role };
+}
+
+const OPEN_STATUSES: OrderSnapshotDTO["status"][] = ["PENDING", "PREPARING", "READY"];
+
+/** Recompute an order's money after voids or part payments (mirrors the server's rules). */
+function retotal(o: OrderSnapshotDTO) {
+  const gross = o.items.filter((i) => !i.voided_at).reduce((a, i) => a + Number(i.line_total_pkr ?? 0), 0);
+  const discount = Number(o.discount_pkr ?? 0);
+  const paid = Number(o.paid_total_pkr ?? 0);
+  o.gross_total_pkr = money(gross);
+  o.net_total_pkr = money(gross - discount - Number(o.refunded_total_pkr ?? 0));
+  o.balance_due_pkr = OPEN_STATUSES.includes(o.status) ? money(Math.max(0, gross - discount - paid)) : "0.00";
+}
+
+function refuse(text: string) {
+  notify({ tone: "error", text });
+}
+
 /* ------------------------------------------------------------------ */
 /* Actions                                                            */
 /* ------------------------------------------------------------------ */
@@ -190,6 +220,14 @@ export const demo = {
         preparing_at: null,
         ready_at: null,
         paid_at: null,
+        table_id: tb?.id ?? null,
+        // A waiter serves their own order; a kiosk order goes to the table's section waiter (or waits unclaimed).
+        server_id: input.actor.role === "WAITER" ? me(s).id : (tb?.assigned_waiter_id ?? null),
+        server_name_snapshot: input.actor.role === "WAITER" ? input.actor.name : (tb?.assigned_waiter_name ?? null),
+        claimed_at: input.actor.role === "WAITER" || tb?.assigned_waiter_id ? nowIso() : null,
+        served_at: null,
+        paid_total_pkr: "0.00",
+        balance_due_pkr: money(gross),
       };
       s.orders.push(order);
       recalcTable(s, tb?.id);
@@ -199,15 +237,20 @@ export const demo = {
   },
 
   /** KDS bump: PENDING → PREPARING (atomic recipe deduction) → READY. */
-  bumpOrder(orderId: string) {
+  bumpOrder(orderId: string, expected?: OrderSnapshotDTO["status"]) {
     update((s) => {
       const o = s.orders.find((x) => x.id === orderId);
       if (!o) return;
+      if (expected && o.status !== expected) {
+        notify({ tone: "info", text: "Another screen already moved this ticket. Showing the latest." });
+        return;
+      }
       if (o.status === "PENDING") {
         o.status = "PREPARING";
         o.preparing_at = nowIso();
         // Atomic recipe stock deduction with immutable ledger rows
         for (const it of o.items) {
+          if (it.voided_at) continue; // a removed dish uses no stock
           const m = s.menu.find((x) => x.id === it.menu_item_id);
           if (!m) continue;
           for (const line of m.recipe) {
@@ -248,10 +291,11 @@ export const demo = {
   },
 
   /** KDS recall: READY → PREPARING (mistaken bump). */
-  recallOrder(orderId: string) {
+  recallOrder(orderId: string, expected?: OrderSnapshotDTO["status"]) {
     update((s) => {
       const o = s.orders.find((x) => x.id === orderId);
-      if (!o || o.status !== "READY") return;
+      if (!o || o.status !== "READY" || (expected && expected !== "READY")) return;
+      if (o.served_at) return refuse("Already served to the table. It can't go back to the kitchen.");
       o.status = "PREPARING";
       o.ready_at = null;
       const tb = s.tables.find((t) => t.name === o.table_name_snapshot);
@@ -261,16 +305,34 @@ export const demo = {
 
   payOrder(
     orderId: string,
-    opts: { discount: number; cashier: string; method: "CASH" | "CARD"; loyaltyPhone?: string; redeemPoints?: number }
+    opts: { discount: number; cashier: string; method: "CASH" | "CARD"; loyaltyPhone?: string; redeemPoints?: number; received?: number; amount?: number }
   ): string | null {
     let token: string | null = null;
     update((s) => {
       const o = s.orders.find((x) => x.id === orderId);
-      if (!o || o.status === "PAID" || o.status === "REFUNDED" || o.status === "PARTIALLY_REFUNDED") return;
+      if (!o || !OPEN_STATUSES.includes(o.status)) return;
       const gross = Number(o.gross_total_pkr);
-      const discount = Math.min(gross, Math.max(0, opts.discount));
+      const alreadyPaid = Number(o.paid_total_pkr ?? 0);
+      // Discount and loyalty only on the first payment of a split bill.
+      const discount = alreadyPaid > 0 ? Number(o.discount_pkr ?? 0) : Math.min(gross, Math.max(0, opts.discount));
       o.discount_pkr = money(discount);
       o.net_total_pkr = money(gross - discount);
+      const due = gross - discount - alreadyPaid;
+      const part = opts.amount !== undefined ? Math.min(due, Math.max(0, opts.amount)) : due;
+      o.paid_total_pkr = money(alreadyPaid + part);
+      if (alreadyPaid + part < gross - discount - 0.004) {
+        o.balance_due_pkr = money(gross - discount - alreadyPaid - part);
+        o.payment_method = o.payment_method && o.payment_method !== opts.method ? "SPLIT" : opts.method;
+        const shift = s.shifts.find((sh) => !sh.closed_at && sh.cashier_name_snapshot === opts.cashier);
+        if (shift) {
+          shift.gross_collected_pkr = money(Number(shift.gross_collected_pkr) + part);
+          shift.net_expected_pkr = money(Number(shift.opening_float_pkr) + Number(shift.gross_collected_pkr) - Number(shift.refunds_total_pkr));
+        }
+        token = "PART_PAID";
+        return;
+      }
+      o.balance_due_pkr = "0.00";
+      o.payment_method = o.payment_method && o.payment_method !== opts.method ? "SPLIT" : opts.method;
       o.status = "PAID";
       o.paid_at = nowIso();
       if (!o.ready_at) o.ready_at = o.paid_at;
@@ -281,7 +343,7 @@ export const demo = {
       token = o.qr_review_token;
       s.reviewTokens.push({ token: o.qr_review_token, order_id: o.id, state: "VALID" });
       if (shift) {
-        const collected = Number(shift.gross_collected_pkr) + (gross - discount);
+        const collected = Number(shift.gross_collected_pkr) + part;
         shift.gross_collected_pkr = money(collected);
         shift.net_expected_pkr = money(
           Number(shift.opening_float_pkr) + collected - Number(shift.refunds_total_pkr)
@@ -389,6 +451,8 @@ export const demo = {
         kind,
         created_at: nowIso(),
         resolved: false,
+        claimed_by_id: me(s).role === "WAITER" ? me(s).id : (tb.assigned_waiter_id ?? null),
+        claimed_by_name: me(s).role === "WAITER" ? me(s).name : (tb.assigned_waiter_name ?? null),
       });
       recalcTable(s, tableId);
     });
@@ -397,10 +461,158 @@ export const demo = {
   resolveRequest(id: string) {
     update((s) => {
       const r = s.requests.find((x) => x.id === id);
+      const who = me(s);
+      if (r && r.resolved) return refuse("Already done.");
+      if (r && who.role === "WAITER" && r.claimed_by_id && r.claimed_by_id !== who.id) return refuse(`${r.claimed_by_name} has this call.`);
       if (r) {
         r.resolved = true;
         recalcTable(s, r.table_id);
       }
+    });
+  },
+
+  /* ---------------- Floor: who serves what (same rules as the server) ---------------- */
+
+  claimOrder(orderId: string) {
+    update((s) => {
+      const o = s.orders.find((x) => x.id === orderId);
+      const who = me(s);
+      if (!o || !OPEN_STATUSES.includes(o.status)) return;
+      if (o.server_id && o.server_id !== who.id) return refuse(`${o.server_name_snapshot} already took this order.`);
+      o.server_id = who.id;
+      o.server_name_snapshot = who.name;
+      o.claimed_at = o.claimed_at ?? nowIso();
+    });
+  },
+
+  releaseOrder(orderId: string) {
+    update((s) => {
+      const o = s.orders.find((x) => x.id === orderId);
+      const who = me(s);
+      if (!o) return;
+      if (who.role === "WAITER" && o.server_id !== who.id) return refuse("This order isn't yours.");
+      o.server_id = null;
+      o.server_name_snapshot = null;
+      o.claimed_at = null;
+    });
+  },
+
+  assignOrder(orderId: string, waiterId: string) {
+    update((s) => {
+      const o = s.orders.find((x) => x.id === orderId);
+      const w = s.staff.find((u) => u.id === waiterId && u.role === "WAITER" && u.is_active);
+      if (!o || !w) return;
+      o.server_id = w.id;
+      o.server_name_snapshot = w.name;
+      o.claimed_at = nowIso();
+    });
+  },
+
+  serveOrder(orderId: string) {
+    update((s) => {
+      const o = s.orders.find((x) => x.id === orderId);
+      const who = me(s);
+      if (!o) return;
+      if (o.status !== "READY") return refuse("The kitchen hasn't marked this ready yet.");
+      if (o.served_at) return refuse(`Already served by ${o.served_by_name_snapshot ?? "someone"}.`);
+      if (o.server_id && o.server_id !== who.id && who.role !== "MANAGER") return refuse(`This is ${o.server_name_snapshot}'s order.`);
+      if (!o.server_id) {
+        o.server_id = who.id;
+        o.server_name_snapshot = who.name;
+        o.claimed_at = nowIso();
+      }
+      o.served_at = nowIso();
+      o.served_by_name_snapshot = who.name;
+    });
+  },
+
+  moveOrder(orderId: string, tableId: string) {
+    update((s) => {
+      const o = s.orders.find((x) => x.id === orderId);
+      const to = s.tables.find((t) => t.id === tableId);
+      if (!o || !to || !OPEN_STATUSES.includes(o.status)) return;
+      const from = s.tables.find((t) => t.name === o.table_name_snapshot);
+      o.table_id = to.id;
+      o.table_name_snapshot = to.name;
+      o.floor_name_snapshot = to.floor_name;
+      recalcTable(s, from?.id);
+      recalcTable(s, to.id);
+    });
+  },
+
+  voidItem(orderId: string, itemId: string, reason: string) {
+    update((s) => {
+      const o = s.orders.find((x) => x.id === orderId);
+      const who = me(s);
+      const it = o?.items.find((i) => i.id === itemId);
+      if (!o || !it) return;
+      if (!OPEN_STATUSES.includes(o.status) || Number(o.paid_total_pkr ?? 0) > 0) return refuse("Paid orders can't change. Use a refund.");
+      if (it.voided_at) return refuse("That dish was already removed.");
+      if (o.status !== "PENDING" && who.role !== "MANAGER") return refuse("The kitchen has started cooking. Ask the manager to remove it.");
+      it.voided_at = nowIso();
+      it.void_reason = reason;
+      it.voided_by_name = who.name;
+      if (o.items.every((i) => i.voided_at)) {
+        o.status = "CANCELLED";
+        o.cancelled_at = nowIso();
+      }
+      retotal(o);
+      recalcTable(s, s.tables.find((t) => t.name === o.table_name_snapshot)?.id);
+    });
+  },
+
+  handover(toWaiterId: string, fromWaiterId?: string) {
+    update((s) => {
+      const to = s.staff.find((u) => u.id === toWaiterId);
+      const fromId = fromWaiterId ?? me(s).id;
+      if (!to || to.id === fromId) return;
+      s.orders.forEach((o) => {
+        if (o.server_id === fromId && OPEN_STATUSES.includes(o.status)) {
+          o.server_id = to.id;
+          o.server_name_snapshot = to.name;
+        }
+      });
+      s.requests.forEach((r) => {
+        if (r.claimed_by_id === fromId && !r.resolved) {
+          r.claimed_by_id = to.id;
+          r.claimed_by_name = to.name;
+        }
+      });
+      s.tables.forEach((t) => {
+        if (t.assigned_waiter_id === fromId) {
+          t.assigned_waiter_id = to.id;
+          t.assigned_waiter_name = to.name;
+        }
+      });
+    });
+    notify({ tone: "info", text: "Tables, open orders and calls handed over." });
+  },
+
+  claimRequest(id: string) {
+    update((s) => {
+      const r = s.requests.find((x) => x.id === id);
+      const who = me(s);
+      if (!r || r.resolved) return refuse("Already done.");
+      if (r.claimed_by_id && r.claimed_by_id !== who.id) return refuse(`${r.claimed_by_name} is already on the way.`);
+      r.claimed_by_id = who.id;
+      r.claimed_by_name = who.name;
+    });
+  },
+
+  assignTableWaiter(tableId: string, waiterId: string | null) {
+    update((s) => {
+      const t = s.tables.find((x) => x.id === tableId);
+      const w = waiterId ? s.staff.find((u) => u.id === waiterId) : null;
+      if (!t) return;
+      t.assigned_waiter_id = w?.id ?? null;
+      t.assigned_waiter_name = w?.name ?? null;
+    });
+  },
+
+  setDishAvailability(menuId: string, available: boolean) {
+    update((s) => {
+      const m = s.menu.find((x) => x.id === menuId);
+      if (m) m.is_available = available;
     });
   },
 
