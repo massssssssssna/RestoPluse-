@@ -9,5 +9,6 @@ urlpatterns = [
     path("tables/<uuid:pk>/", v.TableDetailView.as_view()),
     path("tables/<uuid:pk>/credentials", v.TableCredentialsView.as_view()),
     path("requests/", v.TableRequestListCreateView.as_view()),
+    path("requests/<uuid:pk>/claim", v.TableRequestClaimView.as_view()),
     path("requests/<uuid:pk>/resolve", v.TableRequestResolveView.as_view()),
 ]

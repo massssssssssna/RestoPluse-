@@ -60,7 +60,7 @@ class TableListCreateView(APIView):
 
     def get(self, request):
         tenant = request.user.tenant
-        qs = DiningTable.objects.filter(tenant=tenant, is_active=True).select_related("floor", "kiosk_user")
+        qs = DiningTable.objects.filter(tenant=tenant, is_active=True).select_related("floor", "kiosk_user", "assigned_waiter")
         if floor := uuid_param(request.query_params, "floor"):
             qs = qs.filter(floor_id=floor)
         return Response(DiningTableSerializer(qs, many=True, context=table_context(tenant)).data)
@@ -119,6 +119,15 @@ class TableRequestListCreateView(APIView):
             )
         req = services.open_table_request(request.user, kind, table)
         return Response(TableRequestSerializer(req).data, status=status.HTTP_201_CREATED)
+
+
+class TableRequestClaimView(APIView):
+    """POST /dining/requests/{id}/claim — "On my way"."""
+
+    permission_classes = [roles(WAITER, MANAGER)]
+
+    def post(self, request, pk):
+        return Response(TableRequestSerializer(services.claim_table_request(request.user, pk)).data)
 
 
 class TableRequestResolveView(APIView):
