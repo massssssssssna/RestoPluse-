@@ -126,3 +126,10 @@ class BadInputTests(ApiTestCase):
         res = self.manager.post("/api/v1/inventory/ingredients/", {
             "name": "Rice", "unit": "kg", "min_reorder_threshold": "2", "opening_stock": "lots"}, format="json")
         self.assertEqual(res.status_code, 400)
+
+
+class ApiDocsTests(ApiTestCase):
+    def test_docs_are_hidden_when_debug_is_off(self):
+        # Tests run with DEBUG=False, like production.
+        self.assertEqual(self.client.get("/api/docs/").status_code, 404)
+        self.assertEqual(self.client.get("/api/schema/").status_code, 404)
