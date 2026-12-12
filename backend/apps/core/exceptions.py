@@ -24,3 +24,9 @@ class BusinessRuleError(APIException):
     status_code = status.HTTP_400_BAD_REQUEST
     default_detail = "This action is not allowed."
     default_code = "RULE_VIOLATION"
+
+
+class OffShift(APIException):
+    status_code = status.HTTP_403_FORBIDDEN
+    default_detail = "Start your shift first. Waiters can take orders and answer tables only while on shift."
+    default_code = "OFF_SHIFT"
