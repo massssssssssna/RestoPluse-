@@ -11,7 +11,7 @@ import type {
 } from "@/lib/types/domain";
 import type { TableRequest, TenantLifecycleEvent } from "@/lib/mock/seed";
 import { REFUND_LABEL } from "@/lib/mock/analytics";
-import type { LiveAnalytics, LiveDailyPoint, LiveForecastRow } from "./types";
+import type { LiveAnalytics, LiveDailyPoint, LiveForecastRow, SalesForecast } from "./types";
 
 type Json = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -176,5 +176,32 @@ export function toAnalytics(raw: {
     sentiment,
     forecast,
     forecastOrder,
+  };
+}
+
+
+/** /analytics/sales-forecast -> chart rows (last 21 actual days, then the forecast with its band). */
+export function toSalesForecast(raw: Json | null): SalesForecast | null {
+  if (!raw || !Array.isArray(raw.forecast) || !(raw.forecast as Json[]).length) return null;
+  const n = (v: unknown) => Number(v ?? 0);
+  const history = ((raw.history as Json[]) ?? []).slice(-21);
+  const rows: LiveForecastRow[] = history.map((h, i) => ({
+    day: dayLabel(String(h.date)),
+    actual: n(h.net_pkr),
+    forecast: i === history.length - 1 ? n(h.net_pkr) : null,
+    band: i === history.length - 1 ? [n(h.net_pkr), n(h.net_pkr)] : null,
+  }));
+  for (const f of raw.forecast as Json[]) {
+    rows.push({ day: `${String(f.weekday)} ${dayLabel(String(f.date))}`, actual: null, forecast: n(f.net_pkr), band: [n(f.low_pkr), n(f.high_pkr)] });
+  }
+  return {
+    method: String(raw.method ?? ""),
+    note: (raw.note as string | null) ?? null,
+    errorPct: raw.backtest_error_pct == null ? null : n(raw.backtest_error_pct),
+    trainedOnDays: n(raw.trained_on_days),
+    total: n(raw.total_pkr),
+    low: n(raw.total_low_pkr),
+    high: n(raw.total_high_pkr),
+    rows,
   };
 }

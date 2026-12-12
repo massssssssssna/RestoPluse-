@@ -290,26 +290,32 @@ export function ForecastChart({
   data,
   unit,
   height = 220,
+  format,
+  todayLabel = "Today",
 }: {
   data: { day: string; actual: number | null; forecast: number | null; band: [number, number] | null }[];
   unit: string;
   height?: number;
+  /** Formats values in the tooltip and axis (default: "<n> <unit>"). */
+  format?: (v: number) => string;
+  todayLabel?: string;
 }) {
+  const fmt = format ?? ((v: number) => `${v} ${unit}`);
   return (
     <ResponsiveContainer width="100%" height={height}>
       <ComposedChart data={data} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="3 4" />
         <XAxis dataKey="day" tick={AXIS} tickLine={false} axisLine={false} interval={3} />
-        <YAxis tick={AXIS} tickLine={false} axisLine={false} width={40} />
-        <ReferenceLine x="Today" stroke="#C9C3B8" strokeDasharray="3 3" />
+        <YAxis tick={AXIS} tickLine={false} axisLine={false} width={format ? 48 : 40} tickFormatter={format ? (v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)) : undefined} />
+        <ReferenceLine x={todayLabel} stroke="#C9C3B8" strokeDasharray="3 3" />
         <Tooltip
           content={({ active, payload, label }) => {
             if (!active || !payload?.length) return null;
             const p = payload[0].payload as { actual: number | null; forecast: number | null; band: [number, number] | null };
             const rows: TipRow[] = [];
-            if (p.actual !== null) rows.push({ label: "Actual", value: `${p.actual} ${unit}`, color: "#F8F7F4" });
-            if (p.forecast !== null) rows.push({ label: "Forecast", value: `${p.forecast} ${unit}`, color: "#9A4A2C", dashed: true });
-            if (p.band && p.actual === null) rows.push({ label: "80% band", value: `${p.band[0]}–${p.band[1]}` });
+            if (p.actual !== null) rows.push({ label: "Actual", value: fmt(p.actual), color: "#F8F7F4" });
+            if (p.forecast !== null) rows.push({ label: "Forecast", value: fmt(p.forecast), color: "#9A4A2C", dashed: true });
+            if (p.band && p.actual === null) rows.push({ label: "80% range", value: format ? `${fmt(p.band[0])} – ${fmt(p.band[1])}` : `${p.band[0]}–${p.band[1]}` });
             return <TipCard title={String(label)} rows={rows} />;
           }}
         />

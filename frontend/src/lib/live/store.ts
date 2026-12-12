@@ -27,7 +27,7 @@ import type {
   TenantDTO,
   UserRole,
 } from "@/lib/types/domain";
-import { toAnalytics, toIngredient, toLedger, toLifecycle, toMenuItem, toOrder, toRequest } from "./mappers";
+import { toAnalytics, toSalesForecast, toIngredient, toLedger, toLifecycle, toMenuItem, toOrder, toRequest } from "./mappers";
 import { openSocket, type SocketEvent, type SocketStatus } from "./socket";
 
 type Json = Record<string, unknown>;
@@ -177,6 +177,8 @@ const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
   },
   analytics: async () => {
     const get = (p: string) => api.get<{ data: Json | Json[] }>(`analytics/${p}`).then((r) => r.data);
+    // optional: an older backend without the endpoint just hides the card
+    const salesForecastP = get("sales-forecast?days=7").then((d) => toSalesForecast(d as Json)).catch(() => null);
     const [today, revenue, m1, m7, m30, peak, refunds, sve, sentiment, forecast] = await Promise.all([
       get("kpis?range=today"),
       get("revenue?range=60d"),
@@ -189,6 +191,7 @@ const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
       get("sentiment?range=30d"),
       get("forecast"),
     ]);
+    const salesForecast = await salesForecastP;
     const analytics = toAnalytics({
       today: today as Json,
       revenue: revenue as Json[],
@@ -199,6 +202,7 @@ const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
       sentiment: sentiment as Json,
       forecast: forecast as Json[],
     });
+    analytics.salesForecast = salesForecast;
     const unitsSold30d = Object.fromEntries(analytics.matrix["30"].points.map((p) => [p.menu_item_id, p.units_sold]));
     return { unitsSold30d, live: { ready: state.live?.ready ?? false, analytics } };
   },

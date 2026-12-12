@@ -10,6 +10,7 @@ import type {
   RefundReasonCategory,
 } from "@/lib/types/domain";
 import { mulberry32, type DemoState } from "./seed";
+import type { SalesForecast } from "@/lib/live/types";
 
 const DAY = 86_400_000;
 const PKT_OFFSET = 5 * 3_600_000;
@@ -311,4 +312,37 @@ export function platformMonthly(s?: DemoState) {
     { month: "Nov", active: 4, expiring: 1, off: 1 },
     { month: "Dec", active: 3, expiring: 2, off: 2 },
   ];
+}
+
+
+/**
+ * Net-sales forecast for today + 6 days. Live mode uses the server's Holt-Winters model;
+ * the demo uses a same-weekday average of the last 8 weeks with the recent trend.
+ */
+export function salesForecast(s: DemoState, now: number): SalesForecast | null {
+  if (s.live?.analytics) return s.live.analytics.salesForecast ?? null;
+  const closed = dailySeries(s, now, 57).slice(0, -1); // drop today (still open)
+  const byDow: number[][] = Array.from({ length: 7 }, () => []);
+  closed.forEach((d) => byDow[new Date(d.day).getUTCDay()].push(d.net));
+  const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  const recent = avg(closed.slice(-14).map((d) => d.net));
+  const older = avg(closed.slice(-28, -14).map((d) => d.net));
+  const trend = older ? Math.min(1.1, Math.max(0.9, recent / older)) : 1;
+  const resid = closed.map((d) => d.net - avg(byDow[new Date(d.day).getUTCDay()]));
+  const sd = Math.sqrt(avg(resid.map((r) => r * r)));
+  const rows: SalesForecast["rows"] = closed.slice(-21).map((d, i, arr) => ({
+    day: d.label, actual: d.net, forecast: i === arr.length - 1 ? d.net : null, band: i === arr.length - 1 ? [d.net, d.net] : null,
+  }));
+  let total = 0, low = 0, high = 0;
+  for (let h = 0; h < 7; h++) {
+    const start = pktDayStart(now) + h * DAY;
+    const date = new Date(start + 6 * 3_600_000);
+    const f = Math.round(avg(byDow[new Date(start).getUTCDay()]) * trend);
+    const band = Math.round(1.2816 * sd * Math.sqrt(1 + 0.12 * h));
+    const wd = new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", weekday: "short" }).format(date);
+    const dm = new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", day: "2-digit", month: "short" }).format(date);
+    rows.push({ day: `${wd} ${dm}`, actual: null, forecast: f, band: [Math.max(0, f - band), f + band] });
+    total += f; low += Math.max(0, f - band); high += f + band;
+  }
+  return { method: "Same-weekday average (demo data)", note: null, errorPct: null, trainedOnDays: closed.length, total, low, high, rows };
 }

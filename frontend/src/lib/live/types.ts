@@ -21,6 +21,19 @@ export interface LiveForecastRow {
   band: [number, number] | null;
 }
 
+export interface SalesForecast {
+  method: string;
+  note: string | null;
+  /** Weighted % error when the model forecast last week without seeing it. */
+  errorPct: number | null;
+  trainedOnDays: number;
+  total: number;
+  low: number;
+  high: number;
+  /** 21 days of actual net sales, then the forecast days with an 80% band. */
+  rows: LiveForecastRow[];
+}
+
 export interface LiveAnalytics {
   /** Today's KPIs from /analytics/kpis?range=today */
   today: { gross: number; refunds: number; refundCount: number; net: number; paidCount: number; aov: number; active: number } | null;
@@ -35,4 +48,6 @@ export interface LiveAnalytics {
   /** ingredient id -> 14 days actual + 7 days forecast */
   forecast: Record<string, LiveForecastRow[]>;
   forecastOrder: string[];
+  /** Holt-Winters net-sales forecast from /analytics/sales-forecast (null if it failed). */
+  salesForecast?: SalesForecast | null;
 }

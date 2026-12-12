@@ -28,6 +28,7 @@ import {
   menuMatrix,
   QUADRANT_META,
   refundBreakdown,
+  salesForecast,
   salesVsExpenses,
   sentimentAspects,
 } from "@/lib/mock/analytics";
@@ -51,6 +52,7 @@ export function Overview({
   const [picked, setPicked] = useState<MenuMatrixPointDTO | null>(null);
   const [rank, setRank] = useState<"top" | "slow">("top");
   const [fcPick, setFc] = useState<string | null>(null);
+  const sales = useMemo(() => salesForecast(s, now), [s, now]);
 
   const series30 = useMemo(() => dailySeries(s, now, 30), [s, now]);
   const prev = useMemo(() => dailySeries(s, now - 30 * 86_400_000, 30), [s, now]);
@@ -321,6 +323,41 @@ export function Overview({
           </div>
         </Card>
       </div>
+
+      {sales && (
+        <Card>
+          <CardHeader
+            title="Sales forecast"
+            subtitle="Net sales for the last 3 weeks and the next 7 days, with an 80% range. Learned from your own daily sales."
+            action={
+              <Button size="sm" variant="secondary" onClick={() => askAI("Agle 7 din mein kitni sale hogi? Din ke hisaab se batao.")}>
+                <Sparkles size={14} /> Ask AI
+              </Button>
+            }
+          />
+          <div className="grid gap-4 px-2 pb-4 sm:px-3 lg:grid-cols-[1fr_260px]">
+            <ForecastChart
+              data={sales.rows}
+              unit="PKR"
+              format={(v) => formatPKR(v)}
+              todayLabel={sales.rows.find((r) => r.actual === null)?.day}
+            />
+            <div className="mx-2 space-y-3 rounded-md border border-hairline bg-canvas p-4 text-[12.5px]">
+              <p className="tabular-nums-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">Next 7 days</p>
+              <p className="tabular-nums-mono text-2xl font-semibold text-ink">{formatPKR(sales.total)}</p>
+              <p className="text-ink-secondary">
+                Likely between <span className="tabular-nums-mono">{formatPKR(sales.low)}</span> and{" "}
+                <span className="tabular-nums-mono">{formatPKR(sales.high)}</span>
+              </p>
+              <div className="space-y-1 border-t border-hairline pt-3 text-[11.5px] text-ink-muted">
+                <p>{sales.method} · {sales.trainedOnDays} days of history</p>
+                {sales.errorPct !== null && <p>Last week it was off by <span className="tabular-nums-mono">{sales.errorPct}%</span></p>}
+                {sales.note && <p className="text-status-amber">{sales.note}</p>}
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <Card>
         <CardHeader
