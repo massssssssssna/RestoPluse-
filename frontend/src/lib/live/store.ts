@@ -314,7 +314,7 @@ function onSocketEvent(e: SocketEvent) {
 
 const tempPassword = () => {
   const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
   return Array.from(bytes, (b) => a[b % a.length]).join("");
 };
 
