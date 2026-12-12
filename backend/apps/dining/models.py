@@ -60,3 +60,21 @@ class TableRequest(TenantOwned):
             # A double tap on the kiosk can never open two identical calls.
             models.UniqueConstraint(fields=["table", "kind"], condition=models.Q(resolved=False), name="one_open_request_per_kind")
         ]
+
+
+class WaiterShift(TenantOwned):
+    """A waiter's working session. Only waiters on shift take orders, serve and answer table calls;
+    every on-shift waiter can serve every table. History stays (who worked when)."""
+
+    waiter = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, related_name="waiter_shifts")
+    waiter_name_snapshot = models.CharField(max_length=120)
+    started_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    ended_by_name = models.CharField(max_length=120, blank=True, default="")
+
+    class Meta:
+        db_table = "waiter_shifts"
+        ordering = ["-started_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["waiter"], condition=models.Q(ended_at__isnull=True), name="one_open_waiter_shift")
+        ]

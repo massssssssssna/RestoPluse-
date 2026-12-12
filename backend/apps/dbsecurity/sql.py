@@ -6,6 +6,8 @@ TENANT_TABLES = [
     "payment_records", "refund_ledger", "expense_ledger", "review_tokens", "guest_reviews", "audit_events",
     "tenant_lifecycle_logs",
 ]
+# Tables added later get their policy in their own migration (see 0003); listed here for the audit test.
+LATER_TENANT_TABLES = ["waiter_shifts"]
 
 BYPASS = "current_setting('app.bypass_rls', true) = 'on'"
 CURRENT = "NULLIF(current_setting('app.current_tenant_id', true), '')::uuid"
