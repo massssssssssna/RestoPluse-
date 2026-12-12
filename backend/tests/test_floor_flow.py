@@ -219,6 +219,16 @@ class FloorFlowTests(ApiTestCase):
         self.assertTrue(again.data["replayed"])
         self.assertEqual(first.data["id"], again.data["id"])
 
+    def test_kiosk_sees_its_just_paid_order_so_it_can_reset(self):
+        order = self._kiosk_order()
+        self._ready(order["id"])
+        self.cashier.post("/api/v1/shifts/open", {"shift_label": "Evening", "opening_float_pkr": "0"}, format="json")
+        res = self.cashier.post(f"/api/v1/orders/{order['id']}/pay", {"method": "CARD"}, format="json",
+                                HTTP_IDEMPOTENCY_KEY="kiosk-reset-0001")
+        self.assertEqual(res.status_code, 201, res.content)
+        listed = self.kiosk.get("/api/v1/table/orders").data
+        self.assertEqual([(o["id"], o["status"]) for o in listed], [(order["id"], "PAID")])
+
     def test_waiter_list_shows_only_this_restaurants_active_waiters(self):
         other = make_restaurant(slug="other")
         res = self.waiter.get("/api/v1/waiters/")

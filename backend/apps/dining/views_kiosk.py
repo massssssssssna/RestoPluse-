@@ -1,4 +1,8 @@
 """Endpoints for the table-mounted iPad (TABLE_CUSTOMER role only)."""
+from datetime import timedelta
+
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -46,13 +50,16 @@ class KioskMenuView(APIView):
 
 
 class KioskOrdersView(APIView):
-    """GET /api/v1/table/orders — this table's open orders (live tracker)."""
+    """GET /api/v1/table/orders — this table's open orders (live tracker), plus any paid in the last
+    15 minutes so the tablet can say thank you and reset even if it missed the socket event."""
 
     permission_classes = [KioskOnly]
 
     def get(self, request):
+        recent = timezone.now() - timedelta(minutes=15)
         orders = (
-            Order.objects.filter(table=request.user.table, status__in=["PENDING", "PREPARING", "READY"])
+            Order.objects.filter(table=request.user.table)
+            .filter(Q(status__in=["PENDING", "PREPARING", "READY"]) | Q(status="PAID", paid_at__gte=recent))
             .prefetch_related("items").order_by("created_at")
         )
         return Response(OrderSerializer(orders, many=True).data)
