@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BadgeCheck, Clock3, Eye, Loader2, MapPin, MessageCircleOff, Send, Star, UserRound } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/cn";
@@ -58,7 +58,7 @@ function resolve(s: DemoState, token: string | null, preview: boolean): { phase:
     order_number: o.order_number,
     floor_name: o.floor_name_snapshot,
     table_name: o.table_name_snapshot,
-    served_by_snapshot: o.actor_name_snapshot,
+    served_by_snapshot: o.served_by_name_snapshot ?? o.server_name_snapshot ?? o.actor_name_snapshot,
     created_at: o.paid_at ?? o.created_at,
     items: o.items.map((i) => ({ menu_item_id: i.menu_item_id ?? i.id, name: i.item_name_snapshot, qty: i.qty })),
   };
@@ -95,8 +95,17 @@ function Stars({ value, onChange, size = 44, label }: { value: number; onChange:
   );
 }
 
-export function ReviewFlow() {
+/** The public QR page. `token` + `embedded` lets the table iPad open the same flow in place,
+ *  right after the waiter serves the food (it reaches the manager only once the bill is paid). */
+export function ReviewFlow({
+  token,
+  embedded = false,
+  onClose,
+  onSubmitted,
+}: { token?: string; embedded?: boolean; onClose?: () => void; onSubmitted?: () => void } = {}) {
   const s = useDemo();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const toTop = () => (embedded ? rootRef.current?.scrollTo({ top: 0, behavior: "smooth" }) : window.scrollTo({ top: 0, behavior: "smooth" }));
   const [params, setParams] = useState<{ token: string | null; preview: boolean } | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
@@ -108,9 +117,12 @@ export function ReviewFlow() {
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     // small delay so the "opening your receipt" state is visible like a real fetch
-    const id = window.setTimeout(() => setParams({ token: p.get("token"), preview: p.get("preview") === "1" }), 650);
+    const id = window.setTimeout(
+      () => setParams(token ? { token, preview: false } : { token: p.get("token"), preview: p.get("preview") === "1" }),
+      embedded ? 250 : 650
+    );
     return () => window.clearTimeout(id);
-  }, []);
+  }, [token, embedded]);
 
   // Live mode: the receipt comes from the public, token-checked endpoint (no login needed).
   const [remote, setRemote] = useState<{ phase: Phase; info: ReviewTokenInfoDTO | null } | null>(null);
@@ -159,22 +171,29 @@ export function ReviewFlow() {
       }
       setSending(false);
       setSubmitted(true);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      onSubmitted?.();
+      toTop();
       return;
     }
     window.setTimeout(() => {
       if (!params.preview && params.token) demo.submitReview(params.token, { overall, comment: comment.trim(), aspects });
       setSending(false);
       setSubmitted(true);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      onSubmitted?.();
+      toTop();
     }, 700);
   }
 
   return (
-    <div className="min-h-[100svh] bg-canvas">
+    <div ref={rootRef} className={embedded ? "h-full overflow-y-auto bg-canvas" : "min-h-[100svh] bg-canvas"}>
       <div className="mx-auto max-w-[560px] px-4 pt-6 pb-32 sm:pt-10">
         <div className="mb-5 flex items-center justify-between">
           <Logo size={22} />
+          {embedded && onClose && (
+            <button onClick={onClose} className="h-11 rounded-md border border-hairline bg-surface px-4 text-[13px] font-medium text-ink-secondary">
+              {phase === "submitted" ? "Back to the menu" : "Maybe later"}
+            </button>
+          )}
           {params?.preview && (
             <span className="inline-flex items-center gap-1.5 rounded-md border border-[#C8D1DB] bg-[#EDF0F3] px-2 py-1 text-[11.5px] font-medium text-status-blue">
               <Eye size={12} /> Preview mode
@@ -227,7 +246,7 @@ export function ReviewFlow() {
             {/* Verified receipt banner */}
             <section className="overflow-hidden rounded-xl border border-hairline bg-surface">
               <div className="flex items-center gap-2 bg-ink px-5 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white">
-                <BadgeCheck size={15} className="text-[#9DB8A3]" /> Verified paid receipt
+                <BadgeCheck size={15} className="text-[#9DB8A3]" /> {embedded ? "Verified order" : "Verified paid receipt"}
               </div>
               <div className="p-5">
                 <div className="flex items-start justify-between gap-4">
