@@ -194,7 +194,7 @@ class Builder:
         if t.status == "SUSPENDED":
             last_day = self.today - timedelta(days=3)
         reasons = list(data.REFUND_NOTES)
-        rent = int(350000 * p.profile["price"])
+        rent = int(220000 * self._size(p))
         day, n_day = start_day, 0
         while day <= last_day:
             n_day += 1
@@ -314,17 +314,26 @@ class Builder:
             self.expenses(p, day, open_at, rent, first_day=n_day == 1)
             day += timedelta(days=1)
 
+    @staticmethod
+    def _size(p):
+        """1.0 = Savory Grill (about 22 orders a day at normal prices)."""
+        lo, hi = p.profile["daily"]
+        return round((lo + hi) / 2 / 22 * p.profile["price"], 3)
+
     def expenses(self, p, day, at, rent, first_day):
         rng, t, who = self.rng, p.t, p.manager.name
         rows = []
         if day.day == 1 or first_day:
             rows.append(("RENT", rent, "Monthly rent"))
-        rows += [("ELECTRICITY", rng.randint(9000, 14000) * p.profile["price"], "Daily electricity"),
-                 ("GAS", rng.randint(4000, 7000) * p.profile["price"], "Daily gas")]
+        # Overheads scale with how busy and how pricey the place is, so a typical month lands near
+        # 35-40% of sales (Pakistani casual dining), leaving a believable 15-25% profit after food cost.
+        size = self._size(p)
+        rows += [("ELECTRICITY", int(rng.randint(4200, 6800) * size), "Daily electricity"),
+                 ("GAS", int(rng.randint(1600, 2800) * size), "Daily gas")]
         if day.weekday() == 0:
-            rows.append(("SALARIES", int(210000 * p.profile["price"]), "Weekly staff wages"))
+            rows.append(("SALARIES", int(95000 * size), "Weekly staff wages"))
         if day.day == 15:
-            rows.append(("TAXES", int(45000 * p.profile["price"]), "Monthly sales tax"))
+            rows.append(("TAXES", int(30000 * size), "Monthly sales tax"))
         ExpenseLedger.objects.bulk_create(
             ExpenseLedger(tenant=t, category=c, amount=money(Decimal(str(a))), note=n, expense_date=day,
                           recorded_by=p.manager, recorded_by_snapshot=who, created_at=at)

@@ -70,13 +70,13 @@ CATEGORIES = ["Karahi & Handi", "BBQ Grill", "Fast Food", "Rice & Breads", "Dess
 
 # category index, name, description, price, prep, 30-day weight, tags, recipe [(ingredient, qty, yield)], trending
 MENU = [
-    (0, "Mutton Karahi (Full)", "Slow-cooked in desi ghee, green chilli, fresh ginger.", 2950, 28, 84, ["Desi ghee"], [("mutton", 1, 0.82), ("ghee", 0.12, 1), ("tomato", 0.35, 1), ("spice", 40, 1)], True),
+    (0, "Mutton Karahi (Full)", "Slow-cooked in desi ghee, green chilli, fresh ginger.", 4800, 28, 84, ["Desi ghee"], [("mutton", 0.75, 0.85), ("ghee", 0.08, 1), ("tomato", 0.35, 1), ("spice", 40, 1)], True),
     (0, "Chicken Karahi (Half)", "Tomato-led karahi finished with julienne ginger.", 1450, 20, 132, ["Spicy"], [("chicken", 0.5, 0.85), ("oil", 0.08, 1), ("tomato", 0.15, 1), ("spice", 20, 1)], True),
     (0, "Chicken White Handi", "Creamy yogurt base, cracked black pepper.", 1650, 22, 58, [], [("chicken", 0.5, 0.85), ("yogurt", 0.2, 1), ("oil", 0.06, 1)], False),
-    (0, "Lamb Shank Platter", "Braised lamb shank, saffron rice, burnt garlic.", 3200, 35, 7, ["Chef special"], [("mutton", 0.7, 0.8), ("rice", 0.2, 1), ("ghee", 0.05, 1)], False),
-    (1, "BBQ Mixed Platter", "Tikka, malai boti, seekh kebab and grilled onions.", 2400, 25, 61, ["Sharing"], [("chicken", 0.6, 0.8), ("beef", 0.25, 0.8), ("spice", 30, 1), ("onion", 0.15, 1)], True),
+    (0, "Lamb Shank Platter", "Braised lamb shank, saffron rice, burnt garlic.", 4200, 35, 7, ["Chef special"], [("mutton", 0.45, 0.8), ("rice", 0.2, 1), ("ghee", 0.05, 1)], False),
+    (1, "BBQ Mixed Platter", "Tikka, malai boti, seekh kebab and grilled onions.", 2400, 25, 61, ["Sharing"], [("chicken", 0.45, 0.85), ("beef", 0.15, 0.85), ("spice", 30, 1), ("onion", 0.15, 1)], True),
     (1, "Malai Boti (10 pcs)", "Cream & cheese marinated chicken, charcoal grilled.", 1350, 18, 77, [], [("chicken", 0.45, 0.8), ("yogurt", 0.1, 1)], False),
-    (1, "Beef Seekh Kebab (4)", "Hand-minced beef, coriander, green chilli.", 1150, 15, 49, ["Spicy"], [("beef", 0.4, 0.85), ("onion", 0.08, 1), ("spice", 12, 1)], False),
+    (1, "Beef Seekh Kebab (4)", "Hand-minced beef, coriander, green chilli.", 1250, 15, 49, ["Spicy"], [("beef", 0.25, 0.9), ("onion", 0.08, 1), ("spice", 12, 1)], False),
     (1, "Imported Ribeye Steak", "300g ribeye, pepper sauce, mash.", 3800, 30, 4, ["Imported"], [("beef", 0.35, 0.9), ("potato", 0.2, 1), ("ghee", 0.03, 1)], False),
     (2, "Zinger Crunch Burger", "Double-dredged fillet, house slaw, chilli mayo.", 690, 12, 112, ["Crowd favourite"], [("chicken", 0.18, 0.9), ("bun", 1, 1), ("oil", 0.05, 1)], True),
     (2, "Loaded Masala Fries", "Twice-fried, cheese sauce, chaat masala.", 520, 8, 95, [], [("potato", 0.3, 0.9), ("oil", 0.04, 1)], False),
