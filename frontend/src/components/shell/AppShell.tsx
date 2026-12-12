@@ -160,12 +160,12 @@ export function AppShell<K extends string>({
             </div>
             <button
               onClick={() => setPalette(true)}
-              className="hidden h-9 w-56 items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-left text-[13px] text-ink-muted hover:border-hairline-strong xl:flex"
+              className="hidden h-9 w-64 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-hairline bg-surface pr-1.5 pl-3.5 text-left text-[13px] text-ink-muted transition-colors hover:border-hairline-strong hover:text-ink-secondary xl:flex"
               aria-label="Search (Ctrl+K)"
             >
-              <Search size={14} strokeWidth={1.75} aria-hidden />
-              <span className="flex-1">Search orders, dishes…</span>
-              <kbd className="tabular-nums-mono rounded border border-hairline px-1 text-[10px]">⌘K</kbd>
+              <Search size={14} strokeWidth={1.75} aria-hidden className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate">Search orders, dishes</span>
+              <kbd className="tabular-nums-mono shrink-0 rounded-full border border-hairline bg-surface-subtle px-2 py-0.5 text-[10px] text-ink-muted">Ctrl K</kbd>
             </button>
             <button onClick={() => setPalette(true)} className="rounded-md p-1.5 text-ink-secondary hover:bg-surface xl:hidden" aria-label="Search">
               <Search size={18} strokeWidth={1.75} />
