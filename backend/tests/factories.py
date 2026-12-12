@@ -6,12 +6,20 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.core.db import rls_bypass
-from apps.dining.models import DiningTable, Floor
+from apps.dining.models import DiningTable, Floor, WaiterShift
 from apps.inventory.models import Ingredient
 from apps.menu.models import MenuCategory, MenuItem, RecipeLine
 from apps.tenants.models import Tenant
 
 PASSWORD = "testpass123"
+
+
+def on_shift(*waiters):
+    """Start a floor shift for each waiter (waiters can only work while on shift)."""
+    with rls_bypass():
+        for w in waiters:
+            WaiterShift.objects.get_or_create(tenant_id=w.tenant_id, waiter=w, ended_at=None,
+                                              defaults={"waiter_name_snapshot": w.name})
 
 
 def make_restaurant(name="Savory Grill", slug="sg", expires_in_days=30):
@@ -29,6 +37,7 @@ def make_restaurant(name="Savory Grill", slug="sg", expires_in_days=30):
         karahi = MenuItem.objects.create(tenant=t, category=cat, name="Chicken Karahi", selling_price=Decimal("1450"))
         RecipeLine.objects.create(tenant=t, menu_item=karahi, ingredient=chicken, quantity_required=Decimal("0.5"), yield_factor=Decimal("0.8"))
         naan = MenuItem.objects.create(tenant=t, category=cat, name="Naan", selling_price=Decimal("150"))
+        on_shift(users["WAITER"])
     return {"tenant": t, "users": users, "table": table, "chicken": chicken, "karahi": karahi, "naan": naan}
 
 

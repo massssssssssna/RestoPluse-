@@ -6,7 +6,7 @@ from apps.core.db import rls_bypass
 from apps.dining.models import DiningTable
 
 from .base import ApiTestCase
-from .factories import PASSWORD, make_restaurant
+from .factories import PASSWORD, make_restaurant, on_shift
 
 
 class FloorFlowTests(ApiTestCase):
@@ -16,6 +16,7 @@ class FloorFlowTests(ApiTestCase):
         with rls_bypass():
             self.w2 = User.objects.create_user("waiter2@sg.pk", PASSWORD, name="Usman", role="WAITER", tenant=self.r["tenant"])
             self.t6 = DiningTable.objects.create(tenant=self.r["tenant"], floor=self.r["table"].floor, name="T-06")
+        on_shift(self.w2)
         self.waiter = self.client_for(self.r["users"]["WAITER"])
         self.waiter2 = self.client_for(self.w2)
         self.kiosk = self.client_for(self.r["users"]["TABLE_CUSTOMER"])
@@ -39,16 +40,50 @@ class FloorFlowTests(ApiTestCase):
         order = self.waiter.post("/api/v1/orders/", body, format="json").data
         self.assertEqual(order["server_name_snapshot"], self.r["users"]["WAITER"].name)
 
-    def test_kiosk_order_goes_to_section_waiter(self):
-        self.manager.patch(f"/api/v1/dining/tables/{self.r['table'].id}/", {"assigned_waiter_id": str(self.w2.id)}, format="json")
-        order = self._kiosk_order()
-        self.assertEqual(order["server_name_snapshot"], "Usman")
+    # ---- shifts: every waiter serves every table, only while on shift
+    def test_kiosk_order_goes_to_least_busy_waiter_on_shift(self):
+        first = self._kiosk_order()
+        self.assertEqual(first["server_name_snapshot"], "Waiter sg")  # started first, both idle
+        second = self._kiosk_order()
+        self.assertEqual(second["server_name_snapshot"], "Usman")  # Waiter sg already has one
 
-    def test_kiosk_order_without_section_is_unclaimed(self):
+    def test_kiosk_order_with_nobody_on_shift_is_unclaimed(self):
+        for c in (self.waiter, self.waiter2):
+            self.assertEqual(c.post("/api/v1/waiters/shift", {"action": "end"}, format="json").status_code, 200)
         order = self._kiosk_order()
         self.assertIsNone(order["server_id"])
         unclaimed = self.waiter.get("/api/v1/orders/?unclaimed=1").data
         self.assertEqual([o["id"] for o in unclaimed], [order["id"]])
+
+    def test_off_shift_waiter_can_look_but_not_work(self):
+        self.waiter2.post("/api/v1/waiters/shift", {"action": "end"}, format="json")
+        self.assertFalse(self.waiter2.get("/api/v1/waiters/shift").data["on_shift"])
+        body = {"table_id": str(self.t6.id), "items": [{"menu_item_id": str(self.r["naan"].id), "qty": 1}]}
+        res = self.waiter2.post("/api/v1/orders/", body, format="json")
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.json()["error"]["code"], "OFF_SHIFT")
+        self.assertEqual(self.waiter2.get("/api/v1/orders/").status_code, 200)
+        self.assertTrue(self.waiter2.post("/api/v1/waiters/shift", {"action": "start"}, format="json").data["on_shift"])
+        self.assertEqual(self.waiter2.post("/api/v1/orders/", body, format="json").status_code, 201)
+
+    def test_ending_a_shift_hands_unserved_orders_back(self):
+        order = self._kiosk_order()
+        self.assertEqual(order["server_name_snapshot"], "Waiter sg")
+        req = self.kiosk.post("/api/v1/dining/requests/", {"kind": "CALL_WAITER"}, format="json").data
+        self.waiter.post(f"/api/v1/dining/requests/{req['id']}/claim")
+        res = self.waiter.post("/api/v1/waiters/shift", {"action": "end"}, format="json")
+        self.assertEqual((res.data["released_orders"], res.data["released_calls"]), (1, 1))
+        self.assertIsNone(self.manager.get(f"/api/v1/orders/{order['id']}/").data["server_id"])
+        self.assertEqual(self.waiter2.post(f"/api/v1/orders/{order['id']}/claim").status_code, 200)
+
+    def test_manager_sees_and_ends_shifts(self):
+        waiters = {w["name"]: w for w in self.manager.get("/api/v1/waiters/").data}
+        self.assertTrue(waiters["Usman"]["on_shift"])
+        self.assertEqual(self.manager.post(f"/api/v1/waiters/{self.w2.id}/end-shift").status_code, 200)
+        self.assertFalse({w["name"]: w for w in self.manager.get("/api/v1/waiters/").data}["Usman"]["on_shift"])
+        order = self._kiosk_order()
+        res = self.manager.post(f"/api/v1/orders/{order['id']}/assign", {"waiter_id": str(self.w2.id)}, format="json")
+        self.assertEqual(res.status_code, 400)  # can't hand work to someone off shift
 
     def test_only_server_can_mark_served(self):
         order = self._kiosk_order()
@@ -101,10 +136,10 @@ class FloorFlowTests(ApiTestCase):
         self.assertEqual(res.status_code, 400)
 
     # ---- requests
-    def test_section_waiter_gets_the_call_and_others_cannot_close_it(self):
-        self.manager.patch(f"/api/v1/dining/tables/{self.r['table'].id}/", {"assigned_waiter_id": str(self.w2.id)}, format="json")
+    def test_call_reaches_every_waiter_on_shift_and_first_goes(self):
         req = self.kiosk.post("/api/v1/dining/requests/", {"kind": "CALL_WAITER"}, format="json").data
-        self.assertEqual(req["claimed_by_name"], "Usman")
+        self.assertEqual(req["claimed_by_name"], "")
+        self.assertEqual(self.waiter2.post(f"/api/v1/dining/requests/{req['id']}/claim").status_code, 200)
         self.assertEqual(self.waiter.post(f"/api/v1/dining/requests/{req['id']}/resolve").status_code, 409)
         self.assertEqual(self.waiter2.post(f"/api/v1/dining/requests/{req['id']}/resolve").status_code, 200)
         self.assertEqual(self.waiter2.post(f"/api/v1/dining/requests/{req['id']}/resolve").status_code, 409)

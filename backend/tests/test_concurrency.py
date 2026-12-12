@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import User
 from apps.core.db import rls_bypass
 
-from .factories import PASSWORD, make_restaurant
+from .factories import PASSWORD, make_restaurant, on_shift
 
 LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
@@ -55,7 +55,7 @@ class RaceTests(TransactionTestCase):
         self.r = make_restaurant()
         with rls_bypass():
             for i in range(2, 7):
-                User.objects.create_user(f"waiter{i}@sg.pk", PASSWORD, name=f"Waiter {i}", role="WAITER", tenant=self.r["tenant"])
+                on_shift(User.objects.create_user(f"waiter{i}@sg.pk", PASSWORD, name=f"Waiter {i}", role="WAITER", tenant=self.r["tenant"]))
         self.waiters = [_client("waiter@sg.pk")] + [_client(f"waiter{i}@sg.pk") for i in range(2, 7)]
         self.kiosk = _client("t05@sg.pk")
         self.cashier = _client("cashier@sg.pk")
@@ -69,6 +69,8 @@ class RaceTests(TransactionTestCase):
 
     def test_six_waiters_claim_one_kiosk_order_only_one_wins(self):
         order_id = self._kiosk_order()
+        # It went to the least busy waiter on shift; hand it back so all six race for it.
+        self.assertEqual(self.waiters[0].post(f"/api/v1/orders/{order_id}/release").status_code, 200)
         codes = race([lambda c=c: c.post(f"/api/v1/orders/{order_id}/claim").status_code for c in self.waiters])
         self.assertEqual(Counter(codes), Counter({200: 1, 409: 5}))
 
