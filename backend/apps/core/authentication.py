@@ -2,6 +2,7 @@ from django.conf import settings
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken
 
+from .csrf import enforce_same_origin
 from .db import rls_bypass, set_bypass, set_tenant
 from .exceptions import TenantAccessExpired, TenantSuspended
 
@@ -39,6 +40,7 @@ class TenantJWTAuthentication(JWTAuthentication):
             cookie = request.COOKIES.get(settings.AUTH_COOKIE_ACCESS)
             if not cookie:
                 return None
+            enforce_same_origin(request)
             raw = cookie.encode()
         validated = self.get_validated_token(raw)
         with rls_bypass():

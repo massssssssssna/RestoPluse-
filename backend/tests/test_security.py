@@ -1,0 +1,46 @@
+"""Security walls: CSRF origin checks, lockouts, password rules, input validation, token rotation."""
+from django.test import override_settings
+from rest_framework.test import APIClient
+
+from .base import ApiTestCase
+from .factories import PASSWORD, make_restaurant
+
+
+class CookieCsrfTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.r = make_restaurant()
+        self.browser = APIClient()
+        res = self.browser.post("/api/v1/auth/login", {"email": "waiter@sg.pk", "password": PASSWORD}, format="json")
+        self.assertEqual(res.status_code, 200)
+
+    def _order(self, **headers):
+        body = {"order_type": "TAKEAWAY", "items": [{"menu_item_id": str(self.r["naan"].id), "qty": 1}]}
+        return self.browser.post("/api/v1/orders/", body, format="json", **headers)
+
+    def test_cookie_write_from_foreign_site_is_blocked(self):
+        res = self._order(HTTP_ORIGIN="https://evil.example")
+        self.assertEqual(res.status_code, 403)
+
+    def test_cookie_write_from_frontend_origin_works(self):
+        res = self._order(HTTP_ORIGIN="http://localhost:3000")
+        self.assertEqual(res.status_code, 201)
+
+    def test_cookie_read_from_any_origin_is_not_blocked_by_csrf(self):
+        res = self.browser.get("/api/v1/auth/me", HTTP_ORIGIN="https://evil.example")
+        self.assertEqual(res.status_code, 200)
+
+    def test_foreign_site_cannot_refresh_with_cookie(self):
+        res = self.browser.post("/api/v1/auth/refresh", {}, format="json", HTTP_ORIGIN="https://evil.example")
+        self.assertEqual(res.status_code, 403)
+
+    def test_bearer_header_skips_origin_check(self):
+        client = self.client_for(self.r["users"]["WAITER"])
+        body = {"order_type": "TAKEAWAY", "items": [{"menu_item_id": str(self.r["naan"].id), "qty": 1}]}
+        res = client.post("/api/v1/orders/", body, format="json", HTTP_ORIGIN="https://evil.example")
+        self.assertEqual(res.status_code, 201)
+
+    @override_settings(CSRF_TRUSTED_ORIGINS=["https://pos.savorygrill.pk"])
+    def test_extra_trusted_origin(self):
+        res = self._order(HTTP_ORIGIN="https://pos.savorygrill.pk")
+        self.assertEqual(res.status_code, 201)

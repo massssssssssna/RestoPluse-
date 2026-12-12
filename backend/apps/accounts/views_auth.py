@@ -9,6 +9,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.authentication import enforce_tenant_access
+from apps.core.csrf import enforce_same_origin
 from apps.core.db import rls_bypass
 
 from .models import User
@@ -35,6 +36,7 @@ class LoginView(APIView):
     throttle_scope = "login"
 
     def post(self, request):
+        enforce_same_origin(request)
         data = LoginSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         email = data.validated_data["email"].lower()
@@ -57,7 +59,10 @@ class RefreshView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        raw = request.data.get("refresh") or request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
+        raw = request.data.get("refresh")
+        if not raw:
+            enforce_same_origin(request)
+            raw = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
         try:
             token = RefreshToken(raw)
         except (TokenError, TypeError):
