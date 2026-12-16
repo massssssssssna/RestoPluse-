@@ -79,7 +79,9 @@ function toLogin(request: NextRequest, pathname: string) {
   const url = request.nextUrl.clone();
   url.pathname = "/login";
   url.search = `?next=${encodeURIComponent(pathname)}`;
-  return NextResponse.redirect(url);
+  const res = NextResponse.redirect(url);
+  res.headers.set("Cache-Control", "no-store");
+  return res;
 }
 
 export async function proxy(request: NextRequest) {
@@ -114,6 +116,7 @@ export async function proxy(request: NextRequest) {
     url.pathname = ROLE_HOME[role];
     url.search = "";
     response = NextResponse.redirect(url);
+    response.headers.set("Cache-Control", "no-store");
   } else if (renewedAccess) {
     // Let this same request (and the page's first API calls) see the new token.
     const headers = new Headers(request.headers);
