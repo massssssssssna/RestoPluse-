@@ -25,6 +25,7 @@ import { Num, T, TableWrap, Td, Th } from "@/components/ui/Table";
 import { SearchBox, useShowMore, ViewMore } from "@/components/ui/ViewMore";
 import { StatementButton } from "./StatementButton";
 import { RankedBars } from "@/components/charts/Charts";
+import { Plate } from "@/components/pos/Plate";
 import { cn } from "@/lib/cn";
 import { formatPKR, formatPKTDateTime } from "@/lib/format";
 import { REFUND_LABEL, refundBreakdown } from "@/lib/mock/analytics";
@@ -91,7 +92,7 @@ export function MenuSection({ s }: { s: DemoState }) {
               <tr key={m.id} className="group hover:bg-surface-subtle/50">
                 <Td>
                   <div className="flex items-center gap-3">
-                    <span className="size-8 shrink-0 rounded-full border-4 border-[#F3F1EC]" style={{ background: m.image_url ?? "#9A4A2C" }} />
+                    <Plate name={m.name} category={m.category_name} size={34} />
                     <div className="min-w-0">
                       <p className="font-medium">{m.name}</p>
                       <p className="truncate text-[12px] text-ink-muted">{m.prep_minutes} min · {m.recipe.length} ingredients</p>
@@ -424,7 +425,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
       </div>
       <div className="grid gap-3 px-4 pb-5 sm:grid-cols-2 sm:px-5 xl:grid-cols-3">
         {tables.map((t) => (
-          <div key={t.id} className="rounded-lg border border-hairline bg-surface p-4">
+          <div key={t.id} className="glass rounded-xl p-4">
             <div className="flex items-start justify-between">
               <div>
                 <p className="font-display text-lg font-semibold">{t.name}</p>

@@ -21,7 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { LogoMark } from "@/components/brand/Logo";
-import { cartTotal, MenuPad, Plate, useCart } from "@/components/pos/MenuPad";
+import { cartTotal, MenuPad, useCart } from "@/components/pos/MenuPad";
 import { VoidButton } from "@/components/pos/VoidButton";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -168,7 +168,7 @@ export function WaiterApp() {
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4">
         <MenuPad menu={s.menu} categories={s.categories} qty={cart.qty} add={cart.add} columns="grid-cols-1 lg:grid-cols-2" />
         {cart.lines.length > 0 && (
-          <div className="mt-5 rounded-lg border border-hairline bg-surface">
+          <div className="glass mt-5 rounded-xl">
             <p className="tabular-nums-mono border-b border-hairline px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Kitchen notes</p>
             {cart.lines.map((l) => {
               const m = s.menu.find((x) => x.id === l.menu_item_id)!;
@@ -321,7 +321,7 @@ export function WaiterApp() {
             </Button>
           )}
           {shiftMenu && onShift && (
-            <div role="menu" className="absolute right-0 top-12 z-40 w-72 rounded-lg border border-hairline bg-surface p-3 shadow-[0_20px_40px_-24px_rgba(0,0,0,0.45)]">
+            <div role="menu" className="glass absolute right-0 top-12 z-40 w-72 rounded-xl p-3 shadow-[0_24px_48px_-20px_rgba(22,22,24,0.4)]">
               <p className="text-[13.5px] font-semibold">End your shift?</p>
               <p className="mt-1 text-[12px] text-ink-muted">Orders you haven&apos;t served yet and calls you took go back to the floor for the waiters still on shift.</p>
               <Button size="lg" variant="secondary" role="menuitem" disabled={shiftBusy} onClick={toggleShift} className="mt-3 w-full">
@@ -626,7 +626,6 @@ function OrderCard({
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
         {o.items.map((it) => (
           <span key={it.id} className={cn("flex items-center gap-2 text-[13px]", it.voided_at && "text-ink-muted line-through")}>
-            <Plate tone="#9A4A2C" size={14} />
             <span className="tabular-nums-mono font-semibold">{it.qty}×</span> {it.item_name_snapshot}
             {it.notes && <span className="text-[11.5px] text-status-amber">({it.notes})</span>}
             {it.voided_at && <span className="text-[11px] no-underline">removed</span>}
