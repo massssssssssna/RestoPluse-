@@ -3,6 +3,8 @@
  * The browser sends the HttpOnly rp_access cookie on the handshake (same host, port 8000),
  * so the token never touches JavaScript.
  */
+import { api, refreshSession } from "@/lib/api/client";
+
 export type SocketEvent = { event: string; order?: Record<string, unknown>; request?: Record<string, unknown>; alerts?: unknown[] };
 export type SocketStatus = "connecting" | "live" | "offline";
 
@@ -13,23 +15,12 @@ function wsBase() {
   if (!configured) return `${proto}//${page.hostname}:8000`;
   try {
     const u = new URL(configured);
-    // Cookies are per host name: keep the page's host when both point at this machine.
+    // Cookies are per host name: keep the page's host (localhost, 127.0.0.1, or LAN IP for tablets/KDS).
     const loopback = ["localhost", "127.0.0.1", "[::1]"];
-    if (loopback.includes(u.hostname) && loopback.includes(page.hostname)) u.hostname = page.hostname;
+    if (loopback.includes(u.hostname)) u.hostname = page.hostname;
     return `${u.protocol}//${u.host}`;
   } catch {
     return configured.replace(/\/$/, "");
-  }
-}
-
-async function refreshSession(): Promise<boolean> {
-  try {
-    const res = await fetch("/api/backend/auth/refresh", { method: "POST", credentials: "same-origin" });
-    if (res.ok) return true;
-    window.location.assign("/login?reason=session_expired"); // eslint-disable-line @next/next/no-location-assign-relative-destination
-    return false;
-  } catch {
-    return false;
   }
 }
 
@@ -41,6 +32,7 @@ export function openSocket(
   let ws: WebSocket | null = null;
   let closed = false;
   let attempt = 0;
+  let expired = 0; // 4401 closes in a row, counted apart from ordinary drops
   let retryTimer: number | undefined;
   let pingTimer: number | undefined;
 
@@ -51,6 +43,7 @@ export function openSocket(
     ws = new WebSocket(`${wsBase()}${path}`);
     ws.onopen = () => {
       attempt = 0;
+      expired = 0;
       onStatus("live");
       pingTimer = window.setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: "ping" })), 25_000);
     };
@@ -67,15 +60,26 @@ export function openSocket(
       if (closed || e.code === 4403) return; // 4403 = wrong role/tenant: retrying won't help
       attempt += 1;
       if (e.code === 4401) {
-        // Login expired or was revoked: refresh the cookie once, then reconnect. A dead session
-        // makes the refresh fail and the API client sends the user to /login.
-        if (attempt > 3) return;
-        void refreshSession().then((ok) => {
-          if (ok && !closed) retryTimer = window.setTimeout(connect, 200);
+        // Login expired or was revoked: refresh the cookie, then reconnect. Only a clear "this login is
+        // over" sends the user to /login; if the server is just down we keep trying.
+        expired += 1;
+        void refreshSession().then((result) => {
+          if (closed) return;
+          if (result === "ended") {
+            window.location.assign("/login?reason=session_expired"); // eslint-disable-line @next/next/no-location-assign-relative-destination
+            return;
+          }
+          const wait = result === "ok" && expired <= 3 ? 200 : Math.min(15_000, 800 * 2 ** attempt);
+          retryTimer = window.setTimeout(connect, wait);
         });
         return;
       }
-      retryTimer = window.setTimeout(connect, Math.min(15_000, 800 * 2 ** attempt));
+      // An expired login is refused before the socket opens, which looks the same as a dropped line
+      // (1006). Asking who we are first renews the cookie if needed, so the next try gets in.
+      retryTimer = window.setTimeout(
+        () => void api.get("auth/me").catch(() => undefined).then(connect),
+        Math.min(15_000, 800 * 2 ** attempt)
+      );
     };
   };
 
