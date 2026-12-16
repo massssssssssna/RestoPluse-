@@ -32,9 +32,10 @@ def is_on_shift(waiter) -> bool:
 
 
 def on_shift_waiters(tenant_id):
-    return User.objects.filter(
-        tenant_id=tenant_id, role="WAITER", is_active=True, waiter_shifts__ended_at__isnull=True
-    ).distinct()
+    active_ids = WaiterShift.objects.filter(
+        tenant_id=tenant_id, ended_at__isnull=True, waiter_id__isnull=False
+    ).values_list("waiter_id", flat=True)
+    return User.objects.filter(tenant_id=tenant_id, role="WAITER", is_active=True, id__in=active_ids)
 
 
 def least_busy_waiter(tenant_id):
@@ -48,8 +49,15 @@ def least_busy_waiter(tenant_id):
         Order.objects.filter(tenant_id=tenant_id, status__in=OPEN, served_at__isnull=True, server__in=waiters)
         .values_list("server_id").annotate(n=Count("id"))
     )
-    started = dict(WaiterShift.objects.filter(waiter__in=waiters, ended_at__isnull=True).values_list("waiter_id", "started_at"))
-    return min(waiters, key=lambda w: (loads.get(w.id, 0), started.get(w.id), w.name))
+    started = dict(
+        WaiterShift.objects.filter(tenant_id=tenant_id, waiter__in=waiters, ended_at__isnull=True)
+        .values_list("waiter_id", "started_at")
+    )
+    waiters = [w for w in waiters if w.id in started]
+    if not waiters:
+        return None
+    fallback = now()
+    return min(waiters, key=lambda w: (loads.get(w.id, 0), started.get(w.id) or fallback, w.name))
 
 
 def start_shift(user, waiter=None):
