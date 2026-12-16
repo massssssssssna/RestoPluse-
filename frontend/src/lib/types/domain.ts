@@ -47,6 +47,8 @@ export interface SessionUserDTO {
   tenant_id: string | null;
   tenant_name: string | null;
   tenant_city: string | null;
+  tenant_address?: string | null;
+  tenant_phone?: string | null;
   tenant_expires_at: string | null;
   floor_id?: string | null;
   floor_name?: string | null;
