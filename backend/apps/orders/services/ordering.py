@@ -15,6 +15,12 @@ from .floor import default_server_for
 SOURCE_BY_ROLE = {"WAITER": "WAITER", "TABLE_CUSTOMER": "TABLE_KIOSK", "CASHIER": "CASHIER_WALKIN", "MANAGER": "WAITER"}
 
 
+def _source(user):
+    if user.role == "TABLE_CUSTOMER" and getattr(user, "session_via", None) == "qr":
+        return "TABLE_QR"
+    return SOURCE_BY_ROLE[user.role]
+
+
 def _next_order_number(tenant_id) -> str:
     tenant = Tenant.objects.select_for_update().get(pk=tenant_id)
     tenant.order_seq += 1
@@ -86,7 +92,7 @@ def _create_order(user, data, ref):
         client_ref=ref, server=server, server_name_snapshot=server.name if server else None,
         claimed_at=at if server else None,
         tenant_id=user.tenant_id, order_number=_next_order_number(user.tenant_id),
-        source=SOURCE_BY_ROLE[user.role], order_type=order_type if table else "TAKEAWAY",
+        source=_source(user), order_type=order_type if table else "TAKEAWAY",
         actor=user, actor_name_snapshot=user.name, actor_email_snapshot=user.email,
         actor_role_snapshot=user.role, tenant_name_snapshot=user.tenant.name,
         table=table, floor_name_snapshot=table.floor.name if table else None,

@@ -23,7 +23,7 @@ def peak_hours(tenant, start, end, weekday=None):
     rows = qs.annotate(hour=ExtractHour("created_at", tzinfo=PKT)).values("hour", "source", "order_type").annotate(n=Count("id"))
     grid = {h: {"hour": h, "TABLE_KIOSK": 0, "WAITER": 0, "TAKEAWAY": 0} for h in range(24)}
     for r in rows:
-        channel = "TAKEAWAY" if r["order_type"] == "TAKEAWAY" else ("TABLE_KIOSK" if r["source"] == "TABLE_KIOSK" else "WAITER")
+        channel = "TAKEAWAY" if r["order_type"] == "TAKEAWAY" else ("TABLE_KIOSK" if r["source"] in ("TABLE_KIOSK", "TABLE_QR") else "WAITER")
         grid[r["hour"]][channel] += r["n"]
     return [grid[h] for h in HOURS]
 

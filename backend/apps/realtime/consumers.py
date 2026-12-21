@@ -46,7 +46,7 @@ class _TenantSocket(AsyncJsonWebsocketConsumer):
                 await asyncio.sleep(max(0.05, min(every, expires - time.time())))
                 if time.time() >= expires:
                     break
-                if not await database_sync_to_async(session_still_valid)(user.id, token.get("tv", 0)):
+                if not await database_sync_to_async(session_still_valid)(user.id, token.get("tv", 0), token):
                     break
             await self.send_json({"event": "session.ended"})
             await self.close(code=4401)

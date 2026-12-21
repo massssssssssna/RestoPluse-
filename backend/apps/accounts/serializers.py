@@ -7,7 +7,7 @@ from .models import User
 STAFF_ROLES = ("WAITER", "CASHIER", "KDS")
 
 
-def session_payload(user):
+def session_payload(user, via=None):
     """SessionUserDTO from frontend/src/lib/types/domain.ts."""
     tenant = user.tenant
     table = user.table if user.role == "TABLE_CUSTOMER" else None
@@ -24,6 +24,8 @@ def session_payload(user):
         "floor_name": table.floor.name if table else None,
         "table_id": str(table.id) if table else None,
         "table_name": table.name if table else None,
+        # "qr" when a guest opened the table on their own phone by scanning the table's QR code.
+        "via": via,
     }
 
 

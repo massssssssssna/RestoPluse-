@@ -69,6 +69,12 @@ class LoginView(APIView):
                 )
             lockout.clear(email)
             enforce_tenant_access(user)
+            if user.role == "TABLE_CUSTOMER" and user.table and user.table.qr_on:
+                return Response(
+                    {"error": {"code": "TABLE_QR_MODE",
+                               "message": "This table takes orders by QR code. Ask the manager to switch it back to Tablet."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             record_event(user, "LOGIN", f"{user.role.title()} signed in from {_ip(request)}")
             return _login_response(user)
 
@@ -113,6 +119,11 @@ class LogoutView(APIView):
 
     def post(self, request):
         user = request.user
+        if (request.auth or {}).get("via") == "qr":
+            # A guest's phone leaves on its own; the table and the other phones stay signed in.
+            response = Response(status=status.HTTP_204_NO_CONTENT)
+            clear_auth_cookies(response)
+            return response
         with rls_bypass():
             raw = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
             if raw:
@@ -126,4 +137,4 @@ class LogoutView(APIView):
 
 class MeView(APIView):
     def get(self, request):
-        return Response(session_payload(request.user))
+        return Response(session_payload(request.user, via=(request.auth or {}).get("via")))
