@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import {
@@ -11,12 +10,14 @@ import {
   Eye,
   EyeOff,
   LayoutDashboard,
+  Loader2,
   Lock,
   MonitorSmartphone,
   Tablet,
   UtensilsCrossed,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { CopperGlow, GlassBubbles, OrderTicket3D } from "@/components/decor/Decor";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { cn } from "@/lib/cn";
@@ -42,8 +43,14 @@ const ICONS: Record<UserRole, typeof Tablet> = {
   TABLE_CUSTOMER: Tablet,
 };
 
+const LOGIN_BUBBLES = [
+  { size: 64, x: "84%", y: "12%", drift: 16 },
+  { size: 26, x: "76%", y: "24%", drift: 12 },
+  { size: 38, x: "9%", y: "36%", drift: 15 },
+  { size: 18, x: "88%", y: "58%", drift: 11 },
+];
+
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -59,7 +66,9 @@ export function LoginForm() {
   function goHome(role: UserRole) {
     const next = new URLSearchParams(window.location.search).get("next");
     const target = next && next.startsWith(ROLE_HOME[role]) ? next : ROLE_HOME[role];
-    router.push(target);
+    // Full document navigation on purpose: bypasses any prefetched /login redirects in the Next.js
+    // router cache and ensures the fresh HttpOnly session cookies ride on the very first load.
+    window.location.assign(target);
   }
 
   /** Live mode: Django checks the password and sets the HttpOnly session cookies. */
@@ -101,6 +110,7 @@ export function LoginForm() {
     <div className="grid min-h-[100svh] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       {/* Left: brand panel */}
       <aside className="grain relative hidden overflow-hidden bg-[#0E0F11] text-white lg:flex lg:flex-col lg:justify-between">
+        <CopperGlow tone="ink" />
         <svg className="absolute inset-0 h-full w-full opacity-70" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden>
           <defs>
             <linearGradient id="lg" x1="0" x2="1">
@@ -130,10 +140,15 @@ export function LoginForm() {
             );
           })}
         </svg>
+        <GlassBubbles tone="dark" spots={LOGIN_BUBBLES} />
         <div className="relative z-10 p-10">
-          <Link href="/">
-            <Logo tone="light" size={28} />
+          <Link href="/" aria-label="RestoPulse+ home" className="inline-flex">
+            <Logo tone="light" size={32} />
           </Link>
+        </div>
+        {/* In the page flow, not floating: it can never sit under the logo or the headline. */}
+        <div className="relative z-10 flex flex-1 items-center justify-center [@media(max-height:760px)]:hidden">
+          <OrderTicket3D />
         </div>
         <div className="relative z-10 p-10">
           <p className="font-serif-display text-[52px] leading-[0.98]">
@@ -158,8 +173,8 @@ export function LoginForm() {
       {/* Right: form */}
       <main className="flex flex-col bg-canvas">
         <div className="flex items-center justify-between px-6 py-5 lg:hidden">
-          <Link href="/">
-            <Logo size={26} />
+          <Link href="/" aria-label="RestoPulse+ home">
+            <Logo size={28} />
           </Link>
         </div>
         <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col justify-center px-6 py-10">
@@ -206,7 +221,8 @@ export function LoginForm() {
               </div>
             </Field>
             <Button type="submit" variant="ink" size="lg" className="w-full" disabled={!!busy}>
-              <Lock size={15} strokeWidth={1.75} /> Sign in
+              {busy ? <Loader2 size={15} strokeWidth={1.75} className="animate-spin" /> : <Lock size={15} strokeWidth={1.75} />}
+              {busy ? "Signing in…" : "Sign in"}
             </Button>
           </form>
 
@@ -231,7 +247,7 @@ export function LoginForm() {
                     onClick={() => enter(a)}
                     disabled={!!busy}
                     className={cn(
-                      "group flex items-start gap-3 rounded-lg border border-hairline bg-surface p-3 text-left transition-colors hover:border-ink/30",
+                      "glass sheen group flex items-start gap-3 rounded-xl p-3 text-left transition-shadow hover:shadow-[0_18px_40px_-16px_rgba(94,47,30,0.35)]",
                       busy === a.role && "border-accent"
                     )}
                   >

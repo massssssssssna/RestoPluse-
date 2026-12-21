@@ -1,4 +1,5 @@
 import json
+import os
 import time
 
 import jwt
@@ -58,4 +59,5 @@ class VoiceTokenView(APIView):
             "metadata": json.dumps({"role": user.role, "tenant_id": scope, "tv": user.token_version}),
         }
         token = jwt.encode(claims, settings.LIVEKIT_API_SECRET, algorithm="HS256")
-        return Response({"url": settings.LIVEKIT_URL, "room": room, "token": token})
+        worker_ready = bool(os.environ.get("DEEPGRAM_API_KEY", "").strip() and os.environ.get("CARTESIA_API_KEY", "").strip())
+        return Response({"url": settings.LIVEKIT_URL, "room": room, "token": token, "worker_ready": worker_ready})

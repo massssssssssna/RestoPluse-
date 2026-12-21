@@ -13,6 +13,8 @@ import type { SessionUserDTO, UserRole } from "@/lib/types/domain";
 
 let current: SessionUserDTO | null = null;
 let loading: Promise<void> | null = null;
+let unreachable = false;
+let retryTimer: number | undefined;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -54,10 +56,16 @@ function load() {
     .get<SessionUserDTO>("auth/me")
     .then((me) => {
       current = me;
+      unreachable = false;
       emit();
     })
     .catch(() => {
-      loading = null; // allow a retry on the next subscribe
+      // Server down or restarting: say so on screen and keep trying until it answers.
+      loading = null;
+      unreachable = true;
+      emit();
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => listeners.size > 0 && load(), 4000);
     });
 }
 
@@ -72,6 +80,15 @@ export function useSession(): SessionUserDTO | null {
     subscribe,
     () => current,
     () => null
+  );
+}
+
+/** True while /auth/me can't be reached, so the loading screen can explain the wait. */
+export function useSessionUnreachable(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => unreachable,
+    () => false
   );
 }
 

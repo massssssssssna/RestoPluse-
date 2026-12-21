@@ -12,7 +12,7 @@ const csp = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self' blob:",
-  "connect-src 'self' ws: wss:",
+  "connect-src 'self' ws: wss: https://*.livekit.cloud",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

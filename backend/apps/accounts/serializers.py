@@ -19,6 +19,8 @@ def session_payload(user, via=None):
         "tenant_id": str(tenant.id) if tenant else None,
         "tenant_name": tenant.name if tenant else None,
         "tenant_city": tenant.city if tenant else None,
+        "tenant_address": tenant.address or None if tenant else None,
+        "tenant_phone": tenant.contact_phone or None if tenant else None,
         "tenant_expires_at": tenant.expires_at.isoformat() if tenant and tenant.expires_at else None,
         "floor_id": str(table.floor_id) if table else None,
         "floor_name": table.floor.name if table else None,

@@ -6,6 +6,7 @@ import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { useNow } from "@/lib/hooks";
+import { CopperGlow, GlassBubbles, OrderTicket3D, VectorFlow } from "@/components/decor/Decor";
 
 const EASE = [0.2, 0.7, 0.2, 1] as const;
 
@@ -26,9 +27,10 @@ function Ribbons() {
     }
     return out;
   }, []);
+  // The whole drawing sways as one layer, so the browser moves it instead of redrawing 34 curves per frame.
   return (
     <svg
-      className="pointer-events-none absolute inset-0 h-full w-full"
+      className="pointer-events-none absolute -inset-6 h-[calc(100%+3rem)] w-[calc(100%+3rem)] animate-[sway_14s_ease-in-out_infinite] will-change-transform"
       viewBox="0 0 1480 860"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
@@ -48,7 +50,7 @@ function Ribbons() {
         </radialGradient>
       </defs>
       <rect width="1480" height="860" fill="url(#glow)" />
-      <g className="origin-center animate-[sway_14s_ease-in-out_infinite]">
+      <g>
         {paths.map((p, i) => (
           <motion.path
             key={i}
@@ -94,7 +96,7 @@ function TicketRail() {
           return (
             <div
               key={i}
-              className="w-[220px] shrink-0 overflow-hidden rounded-md border border-white/[0.07] bg-white/[0.035] backdrop-blur-[2px]"
+              className="glass-dark w-[220px] shrink-0 overflow-hidden rounded-lg"
             >
               <div className="flex items-center justify-between px-3 py-2" style={{ background: tone }}>
                 <span className="tabular-nums-mono text-[11px] font-semibold text-white">#{t.no}</span>
@@ -151,6 +153,13 @@ function SplitWords({ text, delay = 0, className }: { text: string; delay?: numb
     </span>
   );
 }
+
+const HERO_BUBBLES = [
+  { size: 72, x: "57%", y: "14%", drift: 17 },
+  { size: 30, x: "64%", y: "27%", drift: 12 },
+  { size: 44, x: "94%", y: "44%", drift: 15 },
+  { size: 20, x: "52%", y: "61%", drift: 11 },
+];
 
 export function Hero() {
   const ref = useRef<HTMLDivElement>(null);
@@ -218,6 +227,14 @@ export function Hero() {
     >
       <Ribbons />
       <motion.div className="pointer-events-none absolute inset-0" style={{ background: bg }} />
+      <CopperGlow tone="ink" />
+      <GlassBubbles tone="dark" spots={HERO_BUBBLES} className="hidden md:block" />
+      {/* one live order, right of the headline and clear of the buttons below it */}
+      <OrderTicket3D className="absolute top-[13%] right-[7%] hidden xl:block" />
+      {/* animated vector flow lines under the ticket rail */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-24 h-[130px] opacity-60">
+        <VectorFlow color="#EA7A3B" />
+      </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#0E0F11] to-transparent" />
 
 
@@ -267,7 +284,7 @@ export function Hero() {
           >
             <Link
               href="/login"
-              className="group inline-flex h-12 items-center gap-2 rounded-md bg-[#9A4A2C] px-5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-colors hover:bg-[#7C3A22]"
+              className="gloss sheen group inline-flex h-12 items-center gap-2 rounded-lg bg-[#9A4A2C] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#7C3A22]"
             >
               Open a station
               <ArrowRight size={16} strokeWidth={2} className="transition-transform group-hover:translate-x-0.5" />

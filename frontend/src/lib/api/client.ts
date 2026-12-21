@@ -20,14 +20,21 @@ export class ApiClientError extends Error {
   }
 }
 
-/** One refresh at a time, shared by every request that got a 401. */
-let refreshing: Promise<boolean> | null = null;
+/**
+ * - "ok": new cookies are set.
+ * - "ended": the server said this login is over, so the user has to sign in again.
+ * - "unreachable": the server is down, restarting or busy. The login is still good: keep the screen and retry.
+ */
+export type RefreshResult = "ok" | "ended" | "unreachable";
 
-function refreshSession(): Promise<boolean> {
+/** One refresh at a time, shared by every request that got a 401 and by the websocket. */
+let refreshing: Promise<RefreshResult> | null = null;
+
+export function refreshSession(): Promise<RefreshResult> {
   if (!refreshing) {
     refreshing = fetch("/api/backend/auth/refresh", { method: "POST", credentials: "same-origin", cache: "no-store" })
-      .then((r) => r.ok)
-      .catch(() => false)
+      .then((r): RefreshResult => (r.ok ? "ok" : r.status === 401 || r.status === 403 ? "ended" : "unreachable"))
+      .catch((): RefreshResult => "unreachable")
       .finally(() => {
         window.setTimeout(() => (refreshing = null), 0);
       });
@@ -78,8 +85,12 @@ export async function backendFetch<T>(path: string, init: RequestInit = {}, retr
   // A guest phone (QR) has no refresh token: its session ended, so go back through the table's sticker.
   if (response.status === 401 && typeof document !== "undefined" && document.cookie.includes("rp_qr=")) {
     goToLogin();
-  } else if (response.status === 401 && retry && !cleanPath.startsWith("auth/")) {
-    if (await refreshSession()) return backendFetch<T>(path, init, false);
+  } else if (response.status === 401 && retry && (cleanPath === "auth/me" || !cleanPath.startsWith("auth/"))) {
+    const result = await refreshSession();
+    if (result === "ok") return backendFetch<T>(path, init, false);
+    if (result === "unreachable") {
+      throw new ApiClientError("Can't reach the RestoPulse server. Trying again shortly.", 503, "BACKEND_OFFLINE");
+    }
     goToLogin();
   }
 

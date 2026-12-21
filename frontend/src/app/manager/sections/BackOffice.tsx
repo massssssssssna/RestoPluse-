@@ -20,7 +20,6 @@ import {
   UserPlus,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { Plate } from "@/components/pos/Plate";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, EmptyState } from "@/components/ui/Card";
@@ -33,6 +32,7 @@ import { Num, T, TableWrap, Td, Th } from "@/components/ui/Table";
 import { SearchBox, useShowMore, ViewMore } from "@/components/ui/ViewMore";
 import { StatementButton } from "./StatementButton";
 import { RankedBars } from "@/components/charts/Charts";
+import { Plate } from "@/components/pos/Plate";
 import { cn } from "@/lib/cn";
 import { formatPKR, formatPKTDateTime } from "@/lib/format";
 import { REFUND_LABEL, refundBreakdown } from "@/lib/mock/analytics";
@@ -474,7 +474,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
       </div>
       <div className="grid gap-3 px-4 pb-5 sm:grid-cols-2 sm:px-5 xl:grid-cols-3">
         {tables.map((t) => (
-          <div key={t.id} className="rounded-lg border border-hairline bg-surface p-4">
+          <div key={t.id} className="glass rounded-xl p-4">
             <div className="flex items-start justify-between">
               <div>
                 <p className="font-display text-lg font-semibold">{t.name}</p>

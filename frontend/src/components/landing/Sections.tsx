@@ -22,8 +22,21 @@ import {
   Tablet,
 } from "lucide-react";
 import { Logo, LogoMark } from "@/components/brand/Logo";
+import { CopperGlow, GlassBubbles, VectorFlow } from "@/components/decor/Decor";
 
 const EASE = [0.2, 0.7, 0.2, 1] as const;
+
+/** Bubbles stay in the page margins, away from text. */
+const EDGE_BUBBLES = [
+  { size: 78, x: "93%", y: "7%", drift: 16 },
+  { size: 30, x: "90%", y: "18%", drift: 12 },
+  { size: 46, x: "0.8%", y: "62%", drift: 15 },
+];
+const EDGE_BUBBLES_ALT = [
+  { size: 60, x: "42%", y: "8%", drift: 15 },
+  { size: 24, x: "38%", y: "19%", drift: 11 },
+  { size: 52, x: "95%", y: "84%", drift: 17 },
+];
 
 function Reveal({
   children,
@@ -71,8 +84,10 @@ const STATIONS = [
 
 export function Stations() {
   return (
-    <section id="stations" className="relative bg-canvas py-24 sm:py-32">
-      <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
+    <section id="stations" className="relative overflow-hidden bg-canvas py-24 sm:py-32">
+      <CopperGlow />
+      <GlassBubbles className="hidden lg:block" spots={EDGE_BUBBLES} />
+      <div className="relative mx-auto max-w-[1320px] px-5 sm:px-8">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:items-end">
           <Reveal>
             <Eyebrow n="01">Seven stations</Eyebrow>
@@ -90,7 +105,7 @@ export function Stations() {
           </Reveal>
         </div>
 
-        <div className="mt-14 grid gap-px overflow-hidden rounded-xl border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-hairline bg-hairline shadow-[0_24px_60px_-32px_rgba(94,47,30,0.35)] sm:grid-cols-2 lg:grid-cols-4">
           {STATIONS.map((s, i) => (
             <motion.div
               key={s.name}
@@ -102,10 +117,11 @@ export function Stations() {
             >
               <Link
                 href={s.href}
-                className="group relative flex h-full min-h-[230px] flex-col justify-between bg-surface p-6 transition-colors hover:bg-[#FFFCF8]"
+                prefetch={false}
+                className="sheen group relative flex h-full min-h-[230px] flex-col justify-between bg-[#FDFCFA] p-6 transition-colors hover:bg-white"
               >
                 <div className="flex items-start justify-between">
-                  <span className="flex size-10 items-center justify-center rounded-md border border-hairline bg-canvas text-ink transition-colors group-hover:border-accent/40 group-hover:text-accent">
+                  <span className="glass flex size-10 items-center justify-center rounded-xl text-ink transition-colors group-hover:text-accent">
                     <s.icon size={19} strokeWidth={1.6} />
                   </span>
                   <span className="tabular-nums-mono text-[10.5px] uppercase tracking-[0.14em] text-ink-muted">
@@ -135,7 +151,7 @@ export function Stations() {
           >
             <Link
               href="/login"
-              className="group relative flex h-full min-h-[230px] flex-col justify-between bg-ink p-6 text-[#F8F7F4] transition-colors hover:bg-[#1F1F22]"
+              className="gloss sheen group relative flex h-full min-h-[230px] flex-col justify-between bg-ink p-6 text-[#F8F7F4] transition-colors hover:bg-[#1F1F22]"
             >
               <div className="flex items-start justify-between">
                 <span className="flex size-10 items-center justify-center rounded-md border border-white/15 bg-white/[0.06]">
@@ -183,6 +199,9 @@ export function Journey() {
   return (
     <section id="journey" className="relative overflow-hidden bg-ink py-24 text-[#F8F7F4] sm:py-32">
       <div className="pointer-events-none absolute -top-40 right-0 size-[620px] rounded-full bg-[radial-gradient(circle,rgba(154,74,44,0.22),transparent_65%)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[130px] opacity-40">
+        <VectorFlow color="#D9B6A3" count={4} duration={14} />
+      </div>
       <div className="relative mx-auto max-w-[1320px] px-5 sm:px-8" ref={ref}>
         <Reveal>
           <p className="tabular-nums-mono flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">
@@ -207,13 +226,11 @@ export function Journey() {
               return (
                 <li key={s.k} className="relative">
                   <div
-                    className={`relative z-10 flex size-10 items-center justify-center rounded-full border text-[12px] font-semibold transition-all duration-500 ${
-                      on
-                        ? "border-[#EA7A3B] bg-[#9A4A2C] text-white shadow-[0_0_0_6px_rgba(154,74,44,0.18)]"
-                        : "border-white/15 bg-[#1E1C19] text-white/50"
+                    className={`relative z-10 flex size-10 items-center justify-center rounded-full border text-[12px] font-semibold transition-colors duration-500 ${
+                      on ? "border-[#D9B6A3] bg-[#9A4A2C]" : "border-white/15 bg-[#222225]"
                     }`}
                   >
-                    <span className="tabular-nums-mono">{i + 1}</span>
+                    <span className={`tabular-nums-mono ${on ? "text-white" : "text-white/50"}`}>{i + 1}</span>
                   </div>
                   <p className="tabular-nums-mono mt-5 text-[10.5px] uppercase tracking-[0.16em] text-white/40">
                     {s.k} · {s.who}
@@ -256,8 +273,10 @@ export function MatrixTeaser() {
   const x = (u: number) => 10 + (u / 120) * 80;
   const y = (p: number) => 86 - (p / 4000) * 70;
   return (
-    <section id="matrix" className="bg-canvas py-24 sm:py-32">
-      <div className="mx-auto grid max-w-[1320px] gap-14 px-5 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+    <section id="matrix" className="relative overflow-hidden bg-canvas py-24 sm:py-32">
+      <CopperGlow />
+      <GlassBubbles className="hidden lg:block" spots={EDGE_BUBBLES_ALT} />
+      <div className="relative mx-auto grid max-w-[1320px] gap-14 px-5 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
         <Reveal>
           <Eyebrow n="03">Menu matrix</Eyebrow>
           <h2 className="font-serif-display mt-5 text-[clamp(2.4rem,5vw,4.4rem)] leading-[0.98] text-ink">
@@ -277,7 +296,7 @@ export function MatrixTeaser() {
               ["Q3", "Overpriced slow-movers", QC[3]],
               ["Q4", "Underperformers", QC[4]],
             ].map(([k, l, c]) => (
-              <div key={k} className="flex items-center gap-2.5 rounded-md border border-hairline bg-surface px-3 py-2.5">
+              <div key={k} className="glass flex items-center gap-2.5 rounded-xl px-3 py-2.5">
                 <span className="size-2.5 rounded-full" style={{ background: c }} />
                 <span className="tabular-nums-mono text-[11px] font-semibold text-ink-muted">{k}</span>
                 <span className="text-[12.5px] text-ink">{l}</span>
@@ -287,7 +306,7 @@ export function MatrixTeaser() {
         </Reveal>
 
         <Reveal delay={0.1}>
-          <div ref={ref} className="relative aspect-[5/4] w-full rounded-xl border border-hairline bg-surface p-4 sm:p-6">
+          <div ref={ref} className="glass relative aspect-[5/4] w-full rounded-2xl p-4 sm:p-6">
             <div className="relative h-full w-full">
               {/* quadrant fills */}
               <div className="absolute top-[8%] left-[6%] h-[38%] w-[38%] rounded-sm bg-[#F7ECE9]/70" />
@@ -346,8 +365,8 @@ export function MatrixTeaser() {
 export function LedgerDemo() {
   const [reassigned, setReassigned] = useState(false);
   return (
-    <section id="ledger" className="border-y border-hairline bg-surface py-24 sm:py-32">
-      <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
+    <section id="ledger" className="relative overflow-hidden border-y border-hairline bg-surface py-24 sm:py-32">
+      <div className="relative mx-auto max-w-[1320px] px-5 sm:px-8">
         <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
           <Reveal>
             <Eyebrow n="04">Honest records</Eyebrow>
@@ -371,9 +390,9 @@ export function LedgerDemo() {
 
           <Reveal delay={0.1}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border border-hairline bg-canvas p-5">
+              <div className="glass rounded-xl p-5">
                 <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Staff login · can change</p>
-                <div className="mt-4 rounded-md border border-hairline bg-surface p-4">
+                <div className="mt-4 rounded-lg border border-hairline bg-canvas p-4">
                   <p className="tabular-nums-mono text-[11px] text-ink-muted">Cashier login #14</p>
                   <motion.p
                     key={reassigned ? "h" : "a"}
@@ -389,11 +408,11 @@ export function LedgerDemo() {
                 </div>
                 <p className="mt-3 text-[12px] text-ink-muted">{reassigned ? "Same login, new person from today" : "Rename, hand over or switch off"}</p>
               </div>
-              <div className="rounded-lg border border-ink bg-ink p-5 text-white">
+              <div className="gloss rounded-xl border border-ink bg-ink p-5 text-white">
                 <p className="tabular-nums-mono flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/50">
                   <ShieldCheck size={12} /> Paid bills · locked
                 </p>
-                <div className="mt-4 rounded-md border border-white/10 bg-white/[0.04] p-4">
+                <div className="mt-4 rounded-lg border border-white/15 bg-white/[0.06] p-4">
                   <p className="tabular-nums-mono text-[11px] text-white/50">#RP-1042 · paid 3 Nov</p>
                   <p className="mt-1 font-display text-xl font-semibold">Abdullah</p>
                   <p className="tabular-nums-mono mt-0.5 text-[12px] text-white/60">Mutton Karahi · PKR 2,950</p>
@@ -449,8 +468,9 @@ export function Numbers() {
     { v: <span className="tabular-nums">0</span>, l: "paid bills ever deleted" },
   ];
   return (
-    <section className="bg-canvas py-20">
-      <div className="mx-auto grid max-w-[1320px] grid-cols-2 gap-y-10 px-5 sm:px-8 lg:grid-cols-4">
+    <section className="relative overflow-hidden bg-canvas py-20">
+      <CopperGlow />
+      <div className="relative mx-auto grid max-w-[1320px] grid-cols-2 gap-y-10 px-5 sm:px-8 lg:grid-cols-4">
         {items.map((it, i) => (
           <Reveal key={i} delay={i * 0.06} className="border-l border-hairline pl-5">
             <p className="font-display text-[clamp(2.2rem,4vw,3.4rem)] font-semibold tracking-[-0.03em] text-ink">{it.v}</p>
@@ -465,7 +485,10 @@ export function Numbers() {
 export function Footer() {
   return (
     <footer className="relative overflow-hidden bg-[#0E0F11] text-white">
-      <div className="mx-auto max-w-[1320px] px-5 pt-20 pb-10 sm:px-8">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[130px] opacity-40">
+        <VectorFlow color="#EA7A3B" count={4} duration={16} />
+      </div>
+      <div className="relative mx-auto max-w-[1320px] px-5 pt-20 pb-10 sm:px-8">
         <div className="flex flex-col justify-between gap-10 md:flex-row md:items-end">
           <div>
             <h2 className="font-serif-display text-[clamp(2.6rem,6vw,5rem)] leading-[0.95]">

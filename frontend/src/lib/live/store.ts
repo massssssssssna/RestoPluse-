@@ -223,12 +223,20 @@ const PLAN: Record<UserRole, { first: Key[]; poll: Key[] }> = {
   TABLE_CUSTOMER: { first: ["kioskMenu", "kiosk"], poll: ["kiosk"] },
 };
 
+/** Resources whose last load failed; the next poll asks for them again. */
+const missing = new Set<Key>();
+
 async function load(keys: Key[]) {
   const results = await Promise.allSettled(keys.map((k) => LOADERS[k]()));
   let merged: Partial<DemoState> = {};
   results.forEach((r, i) => {
-    if (r.status === "fulfilled") merged = { ...merged, ...r.value };
-    else console.warn(`[live] ${keys[i]} failed`, r.reason);
+    if (r.status === "fulfilled") {
+      missing.delete(keys[i]);
+      merged = { ...merged, ...r.value };
+      return;
+    }
+    missing.add(keys[i]);
+    console.warn(`[live] ${keys[i]} failed`, r.reason);
   });
   patch(merged);
   return results;
@@ -263,11 +271,18 @@ export async function startLive(user: SessionUserDTO) {
   session = user;
   state = empty();
   const plan = PLAN[user.role];
-  const results = await load(plan.first);
-  if (results.every((r) => r.status === "rejected")) notify({ tone: "error", text: "Couldn't load data from the server. Is Django running?" });
+  // Nothing arrived at all: stay on the loading screen and try again instead of opening an empty portal.
+  for (let tries = 0; ; tries++) {
+    const results = await load(plan.first);
+    if (started !== user.id) return;
+    if (results.some((r) => r.status === "fulfilled")) break;
+    if (tries === 0) notify({ tone: "error", text: "Can't reach the RestoPulse server. Trying again every few seconds." });
+    await new Promise((done) => window.setTimeout(done, 5000));
+    if (started !== user.id) return;
+  }
   patch({ live: { ready: true, analytics: state.live?.analytics ?? null } });
 
-  const poll = window.setInterval(() => void load(plan.poll), 30_000);
+  const poll = window.setInterval(() => void load([...new Set([...plan.poll, ...missing])]), 30_000);
   stopFns.push(() => window.clearInterval(poll));
   if (user.role === "MANAGER") {
     const slow = window.setInterval(() => void load(["analytics", "refunds", "shifts", "reviews"]), 120_000);
@@ -295,6 +310,7 @@ export async function startLive(user: SessionUserDTO) {
 export function stopLive() {
   stopFns.forEach((f) => f());
   stopFns = [];
+  missing.clear();
   started = null;
 }
 
