@@ -6,6 +6,7 @@ import {
   Check,
   ChefHat,
   Flame,
+  QrCode,
   Hand,
   Leaf,
   Lock,
@@ -36,6 +37,10 @@ export function TableKiosk() {
   // The kiosk login is bound to exactly one table.
   const table = s.tables.find((t) => t.id === me?.table_id) ?? s.tables.find((t) => t.name === me?.table_name) ?? s.tables[0];
   const TABLE_ID = table?.id ?? "";
+  // A guest who scanned the table's QR code with their own phone (no staff PIN, phone layout).
+  const guest = me?.via === "qr";
+  // The manager switched this table back to its tablet while the phone was open.
+  const qrEnded = guest && !!table?.ordering_mode && table.ordering_mode !== "QR";
   const [cat, setCat] = useState("popular");
   const [trayOpen, setTrayOpen] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
@@ -96,8 +101,8 @@ export function TableKiosk() {
     setSending(true);
     const o = await demo.createOrder({
       lines: cart.lines,
-      actor: { name: `${table.name} Kiosk`, email: table.kiosk_email, role: "TABLE_CUSTOMER" },
-      source: "TABLE_KIOSK",
+      actor: { name: guest ? `${table.name} guest` : `${table.name} Kiosk`, email: table.kiosk_email, role: "TABLE_CUSTOMER" },
+      source: guest ? "TABLE_QR" : "TABLE_KIOSK",
       orderType: "DINE_IN",
       tableId: TABLE_ID,
     });
@@ -210,26 +215,49 @@ export function TableKiosk() {
   return (
     <div className="flex h-[100svh] flex-col overflow-hidden bg-canvas">
       {/* Header */}
-      <header className="flex h-[72px] shrink-0 items-center gap-4 border-b border-hairline bg-surface px-5">
+      <header className="flex h-[64px] shrink-0 items-center gap-2.5 border-b border-hairline bg-surface px-3 pt-[env(safe-area-inset-top)] sm:h-[72px] sm:gap-4 sm:px-5">
         <Logo size={26} showWordmark={false} />
-        <div className="leading-tight">
-          <p className="font-display text-[18px] font-bold tracking-[-0.01em]">{me?.tenant_name ?? "Restaurant"}</p>
-          <p className="text-[12px] text-ink-muted">{me?.tenant_city ?? ""}</p>
+        <div className="min-w-0 leading-tight">
+          <p className="truncate font-display text-[16px] font-bold tracking-[-0.01em] sm:text-[18px]">{me?.tenant_name ?? "Restaurant"}</p>
+          <p className="truncate text-[12px] text-ink-muted">
+            <span className="sm:hidden">Table {table.name.replace("T-", "")} · {table.floor_name}</span>
+            <span className="hidden sm:inline">{me?.tenant_city ?? ""}</span>
+          </p>
         </div>
         <span className="ml-2 hidden items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-[12.5px] font-medium sm:inline-flex">
           <Lock size={13} className="text-ink-muted" /> {table.floor_name} · Table {table.name.replace("T-", "")}
         </span>
-        <div className="ml-auto flex items-center gap-2">
-          <Button size="lg" variant={req("CALL_WAITER") ? "success" : "secondary"} onClick={() => demo.tableRequest(TABLE_ID, "CALL_WAITER")} className="h-12">
-            {req("CALL_WAITER") ? <Check size={17} aria-hidden /> : <Hand size={17} aria-hidden />}{" "}
-            {req("CALL_WAITER") ? (comingName ? `${comingName.split(" ")[0]} is coming` : "Waiter called") : "Call waiter"}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Button
+            size="lg"
+            variant={req("CALL_WAITER") ? "success" : "secondary"}
+            onClick={() => demo.tableRequest(TABLE_ID, "CALL_WAITER")}
+            className="h-11 px-3 sm:h-12 sm:px-5"
+            aria-label={req("CALL_WAITER") ? "Waiter called" : "Call waiter"}
+          >
+            {req("CALL_WAITER") ? <Check size={17} aria-hidden /> : <Hand size={17} aria-hidden />}
+            <span className="sm:hidden">{req("CALL_WAITER") ? (comingName ? "Coming" : "Called") : "Waiter"}</span>
+            <span className="hidden sm:inline">
+              {req("CALL_WAITER") ? (comingName ? `${comingName.split(" ")[0]} is coming` : "Waiter called") : "Call waiter"}
+            </span>
           </Button>
-          <Button size="lg" variant={req("REQUEST_BILL") ? "success" : "secondary"} disabled={!live.length && !req("REQUEST_BILL")} onClick={() => demo.tableRequest(TABLE_ID, "REQUEST_BILL")} className="h-12">
-            <ReceiptText size={17} /> {req("REQUEST_BILL") ? "Bill requested" : "Request bill"}
+          <Button
+            size="lg"
+            variant={req("REQUEST_BILL") ? "success" : "secondary"}
+            disabled={!live.length && !req("REQUEST_BILL")}
+            onClick={() => demo.tableRequest(TABLE_ID, "REQUEST_BILL")}
+            className="h-11 px-3 sm:h-12 sm:px-5"
+            aria-label={req("REQUEST_BILL") ? "Bill requested" : "Request bill"}
+          >
+            <ReceiptText size={17} aria-hidden />
+            <span className="sm:hidden">Bill</span>
+            <span className="hidden sm:inline">{req("REQUEST_BILL") ? "Bill requested" : "Request bill"}</span>
           </Button>
-          <button onClick={() => { setPinOpen(true); setPin(""); setPinErr(false); }} className="flex h-12 items-center gap-1.5 rounded-md px-3 text-[12.5px] text-ink-muted hover:text-ink">
-            <Lock size={14} /> Staff
-          </button>
+          {!guest && (
+            <button onClick={() => { setPinOpen(true); setPin(""); setPinErr(false); }} className="flex h-12 items-center gap-1.5 rounded-md px-3 text-[12.5px] text-ink-muted hover:text-ink">
+              <Lock size={14} /> Staff
+            </button>
+          )}
         </div>
       </header>
       <ConnectionBanner />
@@ -237,13 +265,19 @@ export function TableKiosk() {
       <div className="flex min-h-0 flex-1">
         {/* Menu */}
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-5 pt-4 pb-3">
+          {guest && (
+            <p className="flex shrink-0 items-center gap-1.5 border-b border-hairline bg-surface-subtle px-3 py-2 text-[11.5px] text-ink-secondary sm:px-5">
+              <QrCode size={13} strokeWidth={1.75} className="text-ink-muted" />
+              Ordering for table {table.name} from your phone. Everyone who scans this table shares its orders.
+            </p>
+          )}
+          <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-3 pt-3 pb-3 sm:px-5 sm:pt-4">
             {[{ id: "popular", name: "Popular" }, ...s.categories].map((c) => (
               <button
                 key={c.id}
                 onClick={() => setCat(c.id)}
                 className={cn(
-                  "h-12 shrink-0 rounded-full border px-5 text-[14.5px] font-medium transition-colors",
+                  "h-11 shrink-0 rounded-full border px-4 text-[14px] font-medium transition-colors sm:h-12 sm:px-5 sm:text-[14.5px]",
                   cat === c.id ? "border-ink bg-ink text-white" : "border-hairline bg-surface text-ink-secondary"
                 )}
               >
@@ -251,8 +285,8 @@ export function TableKiosk() {
               </button>
             ))}
           </div>
-          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-5 pb-28 lg:pb-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-3 pb-32 sm:px-5 lg:pb-6">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
               {menu.map((m, i) => {
                 const n = cart.qty(m.id);
                 return (
@@ -262,15 +296,15 @@ export function TableKiosk() {
                     style={{ animationDelay: `${i * 40}ms` }}
                   >
                     <button onClick={() => setDetail(m.id)} className="relative flex w-[38%] shrink-0 items-center justify-center bg-[#F3F1EC]">
-                      <Plate tone={m.image_url ?? "#9A4A2C"} size={112} className="transition-transform duration-500 group-hover:rotate-12" />
+                      <Plate tone={m.image_url ?? "#9A4A2C"} size={guest ? 92 : 112} className="transition-transform duration-500 group-hover:rotate-12" />
                       {m.is_trending && (
                         <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-white">
                           <Flame size={11} className="text-[#D9B6A3]" /> Trending
                         </span>
                       )}
                     </button>
-                    <div className="flex min-w-0 flex-1 flex-col p-4">
-                      <p className="text-[16px] font-semibold leading-snug">{m.name}</p>
+                    <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
+                      <p className="text-[15px] font-semibold leading-snug sm:text-[16px]">{m.name}</p>
                       <p className="mt-1 line-clamp-2 text-[12.5px] text-ink-muted">{m.description}</p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
                         {m.dietary_tags?.map((t) => (
@@ -310,7 +344,7 @@ export function TableKiosk() {
       </div>
 
       {/* Portrait: bottom bar + drawer */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface p-3 lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
         <button onClick={() => setTrayOpen(true)} className="flex h-16 w-full items-center justify-between rounded-xl bg-ink px-5 text-white">
           <span className="flex items-center gap-3">
             <ShoppingBasket size={20} />
@@ -325,7 +359,7 @@ export function TableKiosk() {
       {trayOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 animate-fade bg-ink/30" onClick={() => setTrayOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 flex h-[82vh] animate-[sheet-up_0.3s_ease-out] flex-col rounded-t-2xl bg-canvas">
+          <div className="absolute inset-x-0 bottom-0 flex h-[86svh] animate-[sheet-up_0.3s_ease-out] flex-col rounded-t-2xl bg-canvas pb-[env(safe-area-inset-bottom)]">
             <button onClick={() => setTrayOpen(false)} className="absolute top-3 right-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink-muted" aria-label="Close"><X size={18} /></button>
             {tray}
           </div>
@@ -333,7 +367,7 @@ export function TableKiosk() {
       )}
 
       {sent && (
-        <div className="fixed top-24 left-1/2 z-50 flex -translate-x-1/2 animate-[toast-in_0.3s_ease-out] items-center gap-3 rounded-xl bg-ink px-5 py-4 text-white shadow-[0_24px_50px_-20px_rgba(0,0,0,0.5)]">
+        <div className="fixed top-20 left-1/2 z-50 flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 animate-[toast-in_0.3s_ease-out] items-center gap-3 rounded-xl bg-ink px-5 py-4 text-white shadow-[0_24px_50px_-20px_rgba(0,0,0,0.5)] sm:top-24 sm:w-auto">
           <span className="flex size-10 items-center justify-center rounded-full bg-status-green"><ChefHat size={19} /></span>
           <div>
             <p className="text-[15px] font-semibold">Order #{sent} sent to the kitchen</p>
@@ -345,11 +379,24 @@ export function TableKiosk() {
       {thanks && (
         <div className="fixed inset-0 z-[60] flex animate-fade flex-col items-center justify-center bg-canvas px-8 text-center" role="status" aria-live="polite">
           <Logo size={40} showWordmark={false} />
-          <p className="mt-6 font-display text-4xl font-bold tracking-[-0.02em]">Thank you for dining with us</p>
-          <p className="mt-3 max-w-md text-[15px] text-ink-secondary">Your bill is settled. If you left a review, it has now reached the manager. You can also scan the QR on your receipt.</p>
+          <p className="mt-6 font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl">Thank you for dining with us</p>
+          <p className="mt-3 max-w-md text-[15px] text-ink-secondary">
+            Your bill is settled. If you left a review, it has now reached the manager.
+            {guest ? " You can close this page now." : " You can also scan the QR on your receipt."}
+          </p>
           <Button size="xl" variant="ink" className="mt-8" onClick={() => setThanks(false)}>
             Start a new order
           </Button>
+        </div>
+      )}
+
+      {qrEnded && (
+        <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-canvas px-8 text-center" role="status">
+          <Logo size={36} showWordmark={false} />
+          <p className="mt-6 font-display text-2xl font-bold tracking-[-0.015em]">Phone ordering has ended here</p>
+          <p className="mt-2 max-w-sm text-[14px] text-ink-secondary">
+            This table now takes orders on its tablet. Any order you already sent is still on its way.
+          </p>
         </div>
       )}
 
@@ -366,9 +413,9 @@ export function TableKiosk() {
 
       <Modal open={!!dish} onClose={() => setDetail(null)} title={dish?.name} subtitle={dish?.category_name} width={520}>
         {dish && (
-          <div className="flex gap-5">
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-5">
             <Plate tone={dish.image_url ?? "#9A4A2C"} size={150} />
-            <div className="flex-1">
+            <div className="w-full flex-1">
               <p className="text-[14px] leading-relaxed text-ink-secondary">{dish.description}</p>
               <p className="tabular-nums-mono mt-3 text-xl font-semibold">{formatPKR(dish.selling_price_pkr)}</p>
               <p className="mt-1 text-[12.5px] text-ink-muted">Ready in about {dish.prep_minutes} minutes</p>
