@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from "react";
 import { api, IS_LIVE } from "@/lib/api/client";
 import { ACTIVE_TENANT_ID } from "@/lib/mock/seed";
-import { DEMO_ACCOUNTS, DEMO_SESSION_EXTRA, QR_TABLE_COOKIE, ROLE_COOKIE, clearDemoSession, readCookie } from "@/lib/session";
+import { DEMO_ACCOUNTS, DEMO_SESSION_EXTRA, QR_TABLE_COOKIE, ROLE_COOKIE, clearDemoSession, clearQrSession, onGuestPage, readCookie } from "@/lib/session";
 import type { SessionUserDTO, UserRole } from "@/lib/types/domain";
 
 let current: SessionUserDTO | null = null;
@@ -22,12 +22,15 @@ function emit() {
 }
 
 function mockSession(): SessionUserDTO | null {
-  const role = document.cookie.split("; ").find((c) => c.startsWith(`${ROLE_COOKIE}=`))?.split("=")[1] as UserRole | undefined;
+  // A guest's table screen (it scanned a QR sticker; mock mode keeps the table in a cookie). A staff
+  // login in another tab of the same browser keeps its own role.
+  const qr = onGuestPage() ? readCookie(QR_TABLE_COOKIE)?.split("|") : undefined;
+  const role = qr?.length === 4
+    ? "TABLE_CUSTOMER"
+    : (document.cookie.split("; ").find((c) => c.startsWith(`${ROLE_COOKIE}=`))?.split("=")[1] as UserRole | undefined);
   const acc = DEMO_ACCOUNTS.find((a) => a.role === role);
   if (!acc) return null;
   const owner = acc.role === "PLATFORM_OWNER";
-  // A guest phone that scanned a table's QR sticker (mock mode keeps the table in a cookie).
-  const qr = acc.role === "TABLE_CUSTOMER" ? readCookie(QR_TABLE_COOKIE)?.split("|") : undefined;
   const qrExtra: Partial<SessionUserDTO> = qr?.length === 4
     ? { table_id: qr[0], table_name: qr[1], floor_id: qr[2], floor_name: qr[3], via: "qr", name: `${qr[1]} guest`, email: "" }
     : {};
@@ -100,6 +103,7 @@ export function primeSession(user: SessionUserDTO) {
 }
 
 export async function signOutEverywhere() {
+  const guest = onGuestPage();
   if (IS_LIVE) {
     try {
       await api.post("auth/logout");
@@ -107,7 +111,9 @@ export async function signOutEverywhere() {
       // cookies are cleared by the BFF either way
     }
   }
-  clearDemoSession();
+  // A guest tab ends only its own table session; a staff sign-out leaves a guest tab alone.
+  if (guest) clearQrSession();
+  else clearDemoSession();
   current = null;
   loading = null;
   // A full page load on purpose: it drops every cached screen and socket from the old session.

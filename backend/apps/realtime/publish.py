@@ -54,3 +54,15 @@ def publish_menu_availability(tenant_id, item_id, available):
     _send(kds_group(tenant_id), payload)
     for table_id in DiningTable.objects.filter(tenant_id=tenant_id, is_active=True).values_list("id", flat=True):
         _send(table_group(table_id), payload)
+
+
+def publish_table_session_check(table_id):
+    """The table's switch changed (Tablet/QR, new code, table removed): every screen signed in as
+    this table re-checks its login now, so a phone or iPad that lost it is told at once."""
+    layer = get_channel_layer()
+    if layer is None:
+        return
+    try:
+        async_to_sync(layer.group_send)(table_group(table_id), {"type": "session.check"})
+    except Exception as exc:
+        log.warning("websocket session check failed for %s: %s", table_id, exc)

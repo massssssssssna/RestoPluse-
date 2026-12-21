@@ -58,7 +58,7 @@ class TableQrTests(ApiTestCase):
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.data["user"]["via"], "qr")
         self.assertEqual(res.data["user"]["table_name"], "T-05")
-        self.assertIn("rp_access", res.cookies)
+        self.assertIn("rp_guest", res.cookies)
         self.assertEqual(phone.get("/api/v1/table/session").json()["via"], "qr")
         self.assertEqual(phone.get("/api/v1/auth/me").json()["via"], "qr")
 
@@ -117,6 +117,26 @@ class TableQrTests(ApiTestCase):
         tablet = self.client_for(kiosk_user)
         order = self._order(tablet)
         self.assertEqual(order.json()["source"], "TABLE_KIOSK")
+
+    def test_scan_on_a_staff_computer_keeps_the_staff_login(self):
+        """Scanning in a browser where the manager is signed in must not replace the manager's login."""
+        token = self._switch("QR")["qr_token"]
+        res = self.manager.post(f"/api/v1/table/qr/{token}/start", format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIn("rp_guest", res.cookies)
+        self.assertNotIn("rp_access", res.cookies)
+        self.assertNotIn("rp_refresh", res.cookies)
+        # The manager keeps working: switch the table back, add a floor.
+        self._switch("TABLET")
+        res = self.manager.post("/api/v1/dining/floors/", {"name": "Terrace", "display_order": 9}, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        # A guest leaving clears only the guest cookie.
+        phone, _ = self._scan(self._switch("QR")["qr_token"])
+        res = phone.post("/api/v1/auth/logout")
+        self.assertEqual(res.status_code, 204)
+        self.assertIn("rp_guest", res.cookies)
+        self.assertNotIn("rp_access", res.cookies)
+        self.assertNotIn("rp_refresh", res.cookies)
 
     def test_phone_session_has_no_refresh_and_cannot_reach_staff_screens(self):
         token = self._switch("QR")["qr_token"]
@@ -190,3 +210,71 @@ class NeverStartedWaiterTests(ApiTestCase):
         res = kiosk.post("/api/v1/orders/", {"items": [{"menu_item_id": str(r["karahi"].pk), "qty": 1}]}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
         self.assertEqual(res.json()["server_name_snapshot"], r["users"]["WAITER"].name)
+
+
+class RemoveFloorsAndTablesTests(ApiTestCase):
+    """The manager removes floors and tables freely; past orders and history never change."""
+
+    def setUp(self):
+        super().setUp()
+        self.r = make_restaurant()
+        self.manager = self.client_for(self.r["users"]["MANAGER"])
+        self.table = self.r["table"]
+
+    def _order(self):
+        kiosk = self.client_for(self.r["users"]["TABLE_CUSTOMER"])
+        res = kiosk.post("/api/v1/orders/", {"items": [{"menu_item_id": str(self.r["karahi"].pk), "qty": 1}]}, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        return res.json()
+
+    def test_table_with_unpaid_order_cannot_be_removed(self):
+        self._order()
+        res = self.manager.delete(f"/api/v1/dining/tables/{self.table.pk}/")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["error"]["code"], "TABLE_BUSY")
+
+    def test_removed_table_keeps_its_orders_and_frees_its_login(self):
+        order = self._order()
+        with rls_bypass():
+            Order.objects.filter(pk=order["id"]).update(status="PAID")
+        kiosk_email = self.r["users"]["TABLE_CUSTOMER"].email
+        res = self.manager.delete(f"/api/v1/dining/tables/{self.table.pk}/")
+        self.assertEqual(res.status_code, 204, res.content)
+        self.assertNotIn(str(self.table.pk), [t["id"] for t in self.manager.get("/api/v1/dining/tables/").json()])
+        with rls_bypass():
+            kept = Order.objects.get(pk=order["id"])
+            self.assertEqual(kept.table_id, self.table.pk)
+            self.assertEqual(kept.table_name_snapshot, "T-05")
+            self.assertEqual(kept.status, "PAID")
+        # The old iPad login is dead and its email can be used by a new table with the same name.
+        res = APIClient().post("/api/v1/auth/login", {"email": kiosk_email, "password": PASSWORD}, format="json")
+        self.assertIn(res.status_code, (400, 401, 403))
+        res = self.manager.post("/api/v1/dining/tables/", {
+            "floor_id": str(self.table.floor_id), "name": "T-05", "seats": 4,
+            "kiosk_email": kiosk_email, "kiosk_password": "NewTable#2026",
+        }, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+
+    def test_removed_qr_table_signs_phones_out(self):
+        res = self.manager.post(f"/api/v1/dining/tables/{self.table.pk}/mode", {"mode": "QR"}, format="json")
+        token = res.json()["qr_token"]
+        phone = APIClient()
+        start = phone.post(f"/api/v1/table/qr/{token}/start", format="json")
+        phone.credentials(HTTP_AUTHORIZATION=f"Bearer {start.data['access']}")
+        self.assertEqual(self.manager.delete(f"/api/v1/dining/tables/{self.table.pk}/").status_code, 204)
+        self.assertEqual(phone.get("/api/v1/table/session").status_code, 401)
+        self.assertEqual(APIClient().post(f"/api/v1/table/qr/{token}/start", format="json").status_code, 400)
+
+    def test_floor_removal_takes_its_tables_but_not_the_last_floor(self):
+        floor_id = self.table.floor_id
+        res = self.manager.delete(f"/api/v1/dining/floors/{floor_id}/")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["error"]["code"], "LAST_FLOOR")
+        res = self.manager.post("/api/v1/dining/floors/", {"name": "Rooftop", "display_order": 2}, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        dup = self.manager.post("/api/v1/dining/floors/", {"name": " rooftop ", "display_order": 3}, format="json")
+        self.assertEqual(dup.status_code, 409)
+        res = self.manager.delete(f"/api/v1/dining/floors/{floor_id}/")
+        self.assertEqual(res.status_code, 204, res.content)
+        self.assertEqual(self.manager.get("/api/v1/dining/tables/").json(), [])
+        self.assertEqual([f["name"] for f in self.manager.get("/api/v1/dining/floors/").json()], ["Rooftop"])

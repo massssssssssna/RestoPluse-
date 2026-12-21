@@ -29,6 +29,7 @@ import type {
 } from "@/lib/types/domain";
 import { toAnalytics, toSalesForecast, toIngredient, toLedger, toLifecycle, toMenuItem, toOrder, toRequest } from "./mappers";
 import { openSocket, type SocketEvent, type SocketStatus } from "./socket";
+import { nextTableNumber } from "@/lib/tables";
 
 type Json = Record<string, unknown>;
 type Page<T> = T[] | { results: T[] };
@@ -643,7 +644,7 @@ export const live = {
   },
 
   async addTable(floorId: string, seats: number) {
-    const n = String(state.tables.length + 1).padStart(2, "0");
+    const n = nextTableNumber(state.tables);
     const domain = (session?.email.split("@")[1] ?? "restaurant.pk").toLowerCase();
     const password = tempPassword();
     const ok = await run(
@@ -676,7 +677,22 @@ export const live = {
   },
 
   async addFloor(name: string) {
-    await run(() => api.post("dining/floors/", { name, display_order: state.floors.length + 1 }), ["floors"]);
+    await run(() => api.post("dining/floors/", { name, display_order: state.floors.length + 1 }), ["floors", "audit"]);
+  },
+
+  /** Soft delete on the server: past orders, bills and history keep the table exactly as it was. */
+  async removeTable(tableId: string): Promise<boolean> {
+    const t = state.tables.find((x) => x.id === tableId);
+    const ok = await run(() => api.del(`dining/tables/${tableId}/`).then(() => true), ["tables", "requests", "audit"]);
+    if (ok && t) notify({ tone: "info", text: `${t.name} removed. Its past orders and history are kept.` });
+    return ok === true;
+  },
+
+  async removeFloor(floorId: string): Promise<boolean> {
+    const f = state.floors.find((x) => x.id === floorId);
+    const ok = await run(() => api.del(`dining/floors/${floorId}/`).then(() => true), ["floors", "tables", "requests", "audit"]);
+    if (ok && f) notify({ tone: "info", text: `${f.name} removed with its tables. Past orders and history are kept.` });
+    return ok === true;
   },
 
   async toggleMenuItem(menuId: string) {

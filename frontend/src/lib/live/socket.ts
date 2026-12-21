@@ -4,6 +4,7 @@
  * so the token never touches JavaScript.
  */
 import { api, refreshSession } from "@/lib/api/client";
+import { QR_COOKIE, onGuestPage, readCookie } from "@/lib/session";
 
 export type SocketEvent = { event: string; order?: Record<string, unknown>; request?: Record<string, unknown>; alerts?: unknown[] };
 export type SocketStatus = "connecting" | "live" | "offline";
@@ -40,7 +41,9 @@ export function openSocket(
     if (closed) return;
     // Retries keep showing "offline" so the banner doesn't flicker on every attempt.
     if (attempt === 0) onStatus("connecting");
-    ws = new WebSocket(`${wsBase()}${path}`);
+    // A guest's table screen signs the socket in with the guest cookie (rp_guest), not the staff one.
+    const guest = onGuestPage();
+    ws = new WebSocket(`${wsBase()}${path}${guest ? `${path.includes("?") ? "&" : "?"}as=guest` : ""}`);
     ws.onopen = () => {
       attempt = 0;
       expired = 0;
@@ -59,6 +62,12 @@ export function openSocket(
       onStatus("offline");
       if (closed || e.code === 4403) return; // 4403 = wrong role/tenant: retrying won't help
       attempt += 1;
+      if (e.code === 4401 && onGuestPage()) {
+        // A guest phone has no refresh token: its table session ended, so go back through the sticker.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign(`/q/${encodeURIComponent(readCookie(QR_COOKIE) ?? "")}?again=1`);
+        return;
+      }
       if (e.code === 4401) {
         // Login expired or was revoked: refresh the cookie, then reconnect. Only a clear "this login is
         // over" sends the user to /login; if the server is just down we keep trying.
@@ -66,9 +75,8 @@ export function openSocket(
         void refreshSession().then((result) => {
           if (closed) return;
           if (result === "ended") {
-            // A guest phone (QR) goes back through the table's sticker; staff go to the login page.
-            const qr = document.cookie.split("; ").find((c) => c.startsWith("rp_qr="))?.slice("rp_qr=".length);
-            window.location.assign(qr ? `/q/${qr}?again=1` : "/login?reason=session_expired");
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign("/login?reason=session_expired");
             return;
           }
           const wait = result === "ok" && expired <= 3 ? 200 : Math.min(15_000, 800 * 2 ** attempt);

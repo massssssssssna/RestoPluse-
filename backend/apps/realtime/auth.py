@@ -5,6 +5,7 @@ our frontends (cross-site websocket hijacking). The token is read from the cooki
 URL, so it can't leak into proxy or server logs.
 """
 from http.cookies import SimpleCookie
+from urllib.parse import parse_qs
 
 from channels.db import database_sync_to_async
 from django.conf import settings
@@ -67,7 +68,10 @@ class JWTWebSocketMiddleware:
         if _origin_allowed(scope):
             headers = dict(scope.get("headers", []))
             cookie = SimpleCookie(headers.get(b"cookie", b"").decode())
-            morsel = cookie.get(settings.AUTH_COOKIE_ACCESS)
+            # A guest phone's socket asks for its QR session with ?as=guest; staff use rp_access.
+            query = parse_qs(scope.get("query_string", b"").decode())
+            name = settings.AUTH_COOKIE_GUEST if query.get("as") == ["guest"] else settings.AUTH_COOKIE_ACCESS
+            morsel = cookie.get(name)
             if morsel and morsel.value:
                 scope["user"], scope["token"] = await _load_user(morsel.value)
         return await self.app(scope, receive, send)

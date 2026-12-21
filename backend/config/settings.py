@@ -163,6 +163,9 @@ SIMPLE_JWT = {
 QR_SESSION_HOURS = env.int("QR_SESSION_HOURS", default=3)
 AUTH_COOKIE_ACCESS = "rp_access"
 AUTH_COOKIE_REFRESH = "rp_refresh"
+# A guest phone's QR session lives in its own cookie, so scanning a table's QR on a staff computer
+# never replaces the staff login in that browser (and the other way round).
+AUTH_COOKIE_GUEST = "rp_guest"
 AUTH_COOKIE_SECURE = env("COOKIE_SECURE")
 
 SPECTACULAR_SETTINGS = {
