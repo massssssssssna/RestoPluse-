@@ -17,6 +17,7 @@ import {
   ReceiptText,
   Send,
   ShoppingBag,
+  QrCode,
   Tablet,
   Users,
 } from "lucide-react";
@@ -255,6 +256,7 @@ export function WaiterApp() {
                   <p className="tabular-nums-mono text-[11.5px] text-ink-muted">
                     {orders.length} order{orders.length > 1 ? "s" : ""} · {formatElapsedMMSS((now - new Date(first.created_at).getTime()) / 1000)}
                     {first.source === "TABLE_KIOSK" && <Tablet size={11} className="ml-1 inline" />}
+                    {first.source === "TABLE_QR" && <QrCode size={11} className="ml-1 inline" />}
                   </p>
                 )}
               </div>
@@ -616,6 +618,7 @@ function OrderCard({
           {o.served_at && open ? "served" : o.status.replace("_", " ").toLowerCase()}
         </Badge>
         {o.source === "TABLE_KIOSK" && <Badge tone="blue"><Tablet size={11} aria-hidden /> Table iPad</Badge>}
+        {o.source === "TABLE_QR" && <Badge tone="blue"><QrCode size={11} aria-hidden /> QR · {o.table_name_snapshot}</Badge>}
         <span className="tabular-nums-mono ml-auto text-[12px] text-ink-muted">
           {o.table_name_snapshot ?? "Takeaway"} · {now ? formatElapsedMMSS((now - new Date(o.created_at).getTime()) / 1000) : "--:--"}
         </span>

@@ -11,6 +11,7 @@ import {
   Minimize,
   RotateCcw,
   ShoppingBag,
+  QrCode,
   Tablet,
   UtensilsCrossed,
   Volume2,
@@ -88,6 +89,7 @@ function useChime() {
 const SOURCE = {
   WAITER: { icon: UtensilsCrossed, label: "Waiter" },
   TABLE_KIOSK: { icon: Tablet, label: "Table iPad" },
+  TABLE_QR: { icon: QrCode, label: "Guest phone" },
   CASHIER_WALKIN: { icon: ShoppingBag, label: "Counter" },
 };
 

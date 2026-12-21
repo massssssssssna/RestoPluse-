@@ -12,6 +12,7 @@ import {
   Search,
   ShieldAlert,
   ShoppingBag,
+  QrCode,
   Tablet,
   Undo2,
   UserRound,
@@ -50,7 +51,7 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   PARTIALLY_REFUNDED: { label: "Part refunded", tone: "amber" },
   REFUNDED: { label: "Refunded", tone: "red" },
 };
-const SRC = { WAITER: UtensilsCrossed, TABLE_KIOSK: Tablet, CASHIER_WALKIN: ShoppingBag };
+const SRC = { WAITER: UtensilsCrossed, TABLE_KIOSK: Tablet, TABLE_QR: QrCode, CASHIER_WALKIN: ShoppingBag };
 
 export function CashierApp() {
   const s = useDemo();
