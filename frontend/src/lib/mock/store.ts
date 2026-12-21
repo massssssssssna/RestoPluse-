@@ -19,6 +19,7 @@ import type {
 } from "@/lib/types/domain";
 import { notify } from "@/lib/api/client";
 import { NAME_COOKIE, ROLE_COOKIE } from "@/lib/session";
+import { nextTableNumber } from "@/lib/tables";
 import { ACTIVE_TENANT_ID, buildSeed, SERVER_ANCHOR, type DemoState } from "./seed";
 
 const KEY = "rp-demo-state-v4";
@@ -895,7 +896,7 @@ export const demo = {
     update((s) => {
       const floor = s.floors.find((f) => f.id === floorId);
       if (!floor) return;
-      const n = String(s.tables.length + 1).padStart(2, "0");
+      const n = nextTableNumber(s.tables);
       s.tables.push({
         id: uid("tb"),
         tenant_id: ACTIVE_TENANT_ID,
@@ -944,9 +945,53 @@ export const demo = {
   },
 
   addFloor(name: string) {
+    const clash = load().floors.some((f) => f.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (clash) {
+      notify({ tone: "error", text: `There is already a floor called ${name}.` });
+      return;
+    }
     update((s) => {
       s.floors.push({ id: uid("f"), tenant_id: ACTIVE_TENANT_ID, name, display_order: s.floors.length + 1 });
     });
+  },
+
+  /** Removes a table from the floor plan. Past orders keep their own copy of the table name. */
+  removeTable(tableId: string): boolean {
+    const st = load();
+    const t = st.tables.find((x) => x.id === tableId);
+    if (!t) return false;
+    if (st.orders.some((o) => o.table_id === tableId && ["PENDING", "PREPARING", "READY"].includes(o.status))) {
+      notify({ tone: "error", text: `${t.name} has an order that isn't paid yet. Close it before removing the table.` });
+      return false;
+    }
+    update((s) => {
+      s.tables = s.tables.filter((x) => x.id !== tableId);
+      s.requests = s.requests.filter((r) => r.table_id !== tableId);
+    });
+    return true;
+  },
+
+  /** Removes a floor and its tables. Refused for the last floor or while a table has an unpaid order. */
+  removeFloor(floorId: string): boolean {
+    const st = load();
+    const floor = st.floors.find((f) => f.id === floorId);
+    if (!floor) return false;
+    if (st.floors.length <= 1) {
+      notify({ tone: "error", text: "This is the only floor. Add another floor before removing it." });
+      return false;
+    }
+    const ids = new Set(st.tables.filter((t) => t.floor_id === floorId).map((t) => t.id));
+    const busy = st.tables.find((t) => ids.has(t.id) && st.orders.some((o) => o.table_id === t.id && ["PENDING", "PREPARING", "READY"].includes(o.status)));
+    if (busy) {
+      notify({ tone: "error", text: `${busy.name} has an order that isn't paid yet. Close it before removing the table.` });
+      return false;
+    }
+    update((s) => {
+      s.tables = s.tables.filter((t) => !ids.has(t.id));
+      s.requests = s.requests.filter((r) => !ids.has(r.table_id));
+      s.floors = s.floors.filter((f) => f.id !== floorId);
+    });
+    return true;
   },
 
   toggleMenuItem(menuId: string) {

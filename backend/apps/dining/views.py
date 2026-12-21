@@ -23,7 +23,16 @@ class FloorListCreateView(generics.ListCreateAPIView):
         return Floor.objects.filter(tenant=self.request.user.tenant, is_active=True)
 
     def perform_create(self, serializer):
-        serializer.save(tenant=self.request.user.tenant)
+        from apps.core.exceptions import Conflict
+
+        tenant = self.request.user.tenant
+        name = serializer.validated_data["name"].strip()
+        if Floor.objects.filter(tenant=tenant, is_active=True, name__iexact=name).exists():
+            raise Conflict(f"There is already a floor called {name}.", code="FLOOR_EXISTS")
+        from apps.audit.services import record_event
+
+        serializer.save(tenant=tenant, name=name)
+        record_event(self.request.user, "FLOOR_CREATED", name)
 
 
 class FloorDetailView(generics.RetrieveUpdateDestroyAPIView):

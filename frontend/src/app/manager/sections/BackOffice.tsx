@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Tablet,
   Star,
+  Trash2,
   UserPlus,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -37,6 +38,7 @@ import { cn } from "@/lib/cn";
 import { formatPKR, formatPKTDateTime } from "@/lib/format";
 import { REFUND_LABEL, refundBreakdown } from "@/lib/mock/analytics";
 import { waiterRoster } from "@/lib/shifts";
+import { nextTableNumber } from "@/lib/tables";
 import type { DemoState } from "@/lib/mock/seed";
 import { demo } from "@/lib/data";
 import type { DiningTableDTO, MenuItemDTO, OrderSnapshotDTO, StaffAccountDTO, TableOrderingMode } from "@/lib/types/domain";
@@ -353,7 +355,7 @@ const TABLE_TONE = {
 
 export function FloorsSection({ s }: { s: DemoState }) {
   const [floorPick, setFloor] = useState<string | null>(null);
-  const floor = floorPick ?? s.floors[0]?.id ?? "";
+  const floor = floorPick && s.floors.some((f) => f.id === floorPick) ? floorPick : s.floors[0]?.id ?? "";
   const [copied, setCopied] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [seats, setSeats] = useState("4");
@@ -367,6 +369,12 @@ export function FloorsSection({ s }: { s: DemoState }) {
   const [qrOpen, setQrOpen] = useState<string | null>(null);
   const [rotateAsk, setRotateAsk] = useState<string | null>(null);
   const [printing, setPrinting] = useState<DiningTableDTO[] | null>(null);
+  const [removeTable, setRemoveTable] = useState<DiningTableDTO | null>(null);
+  const [removeFloor, setRemoveFloor] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const floorName = s.floors.find((f) => f.id === floor)?.name ?? "";
+  const nextN = nextTableNumber(s.tables);
+  const kioskDomain = (me?.email.split("@")[1] ?? "restaurant.pk").toLowerCase();
   const qrTable = s.tables.find((t) => t.id === qrOpen) ?? null;
   const modeOf = (t: DiningTableDTO): TableOrderingMode => t.ordering_mode ?? "TABLET";
   const qrTables = tables.filter((t) => modeOf(t) === "QR" && t.qr_token);
@@ -431,6 +439,16 @@ export function FloorsSection({ s }: { s: DemoState }) {
             <Printer size={14} strokeWidth={1.75} /> Print QR cards
             <span className="tabular-nums-mono text-ink-muted">{qrTables.length}</span>
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!floor || s.floors.length <= 1}
+            title={s.floors.length <= 1 ? "Add another floor before removing this one" : undefined}
+            onClick={() => setRemoveFloor(true)}
+            aria-label={`Remove ${floorName}`}
+          >
+            <Trash2 size={14} strokeWidth={1.75} /> Remove floor
+          </Button>
         </div>
       </div>
       {qrTables.length > 0 && isLocalOnly(site) && (
@@ -480,7 +498,17 @@ export function FloorsSection({ s }: { s: DemoState }) {
                 <p className="font-display text-lg font-semibold">{t.name}</p>
                 <p className="text-[12px] text-ink-muted">{t.seats} seats · {t.floor_name}</p>
               </div>
-              <Badge tone={TABLE_TONE[t.status].tone} dot>{TABLE_TONE[t.status].label}</Badge>
+              <div className="flex items-center gap-1">
+                <Badge tone={TABLE_TONE[t.status].tone} dot>{TABLE_TONE[t.status].label}</Badge>
+                <button
+                  onClick={() => setRemoveTable(t)}
+                  className="flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle hover:text-status-red"
+                  aria-label={`Remove ${t.name}`}
+                  title={`Remove ${t.name}`}
+                >
+                  <Trash2 size={14} strokeWidth={1.75} />
+                </button>
+              </div>
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="text-[11.5px] text-ink-muted">Guests order with</span>
@@ -595,6 +623,74 @@ export function FloorsSection({ s }: { s: DemoState }) {
         <p className="text-[13px] text-ink-secondary">Use this if someone took a photo of the code or the sticker was damaged.</p>
       </Modal>
 
+      <Modal
+        open={!!removeTable}
+        onClose={() => !removing && setRemoveTable(null)}
+        title={removeTable ? `Remove ${removeTable.name}?` : ""}
+        subtitle="It leaves the floor plan now. Its iPad login and QR code stop working at once."
+        width={420}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" disabled={removing} onClick={() => setRemoveTable(null)}>Keep it</Button>
+            <Button
+              variant="danger"
+              disabled={removing}
+              onClick={async () => {
+                if (!removeTable) return;
+                setRemoving(true);
+                const ok = await demo.removeTable(removeTable.id);
+                setRemoving(false);
+                if (ok) setRemoveTable(null);
+              }}
+            >
+              <Trash2 size={14} strokeWidth={1.75} /> Remove table
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[13px] text-ink-secondary">
+          Past orders, bills, refunds and the history log keep <span className="font-medium text-ink">{removeTable?.name}</span> exactly as
+          they were. A table with an unpaid order can&apos;t be removed until that order is closed.
+        </p>
+      </Modal>
+
+      <Modal
+        open={removeFloor}
+        onClose={() => !removing && setRemoveFloor(false)}
+        title={`Remove ${floorName}?`}
+        subtitle={
+          tables.length
+            ? `Its ${tables.length} table${tables.length === 1 ? "" : "s"} (${tables.map((t) => t.name).join(", ")}) are removed with it.`
+            : "This floor has no tables."
+        }
+        width={440}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" disabled={removing} onClick={() => setRemoveFloor(false)}>Keep it</Button>
+            <Button
+              variant="danger"
+              disabled={removing}
+              onClick={async () => {
+                setRemoving(true);
+                const ok = await demo.removeFloor(floor);
+                setRemoving(false);
+                if (ok) {
+                  setRemoveFloor(false);
+                  setFloor(null);
+                }
+              }}
+            >
+              <Trash2 size={14} strokeWidth={1.75} /> Remove floor
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[13px] text-ink-secondary">
+          Past orders, bills and the history log keep this floor and its tables exactly as they were. If any table still has an
+          unpaid order, nothing is removed.
+        </p>
+      </Modal>
+
       {printing && <QrSheetPrint tables={printing} restaurant={restaurant} site={site} />}
 
       <Drawer
@@ -617,7 +713,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
           <div className="rounded-md border border-hairline bg-canvas p-4 text-[12.5px] text-ink-secondary">
             <p className="flex items-center gap-1.5 font-medium text-ink"><KeyRound size={14} /> Kiosk credentials</p>
             <p className="mt-1.5">
-              Email <Num className="text-ink">t{String(s.tables.length + 1).padStart(2, "0")}@savorygrill.pk</Num> and a random password
+              Table <Num className="text-ink">T-{nextN}</Num>, email <Num className="text-ink">t{nextN}@{kioskDomain}</Num> and a random password
               are created in the same transaction as the table. The iPad stays locked to this table.
             </p>
           </div>
