@@ -3,8 +3,14 @@ from datetime import timedelta
 
 from django.db.models import Q
 from django.utils import timezone
+from django.conf import settings
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+
+from apps.accounts.serializers import session_payload
+from apps.core.csrf import enforce_same_origin
 
 from apps.core.permissions import TABLE_CUSTOMER, roles
 from apps.menu.models import MenuItem
@@ -14,6 +20,29 @@ from apps.orders.serializers import OrderSerializer
 from apps.orders.services.eta import estimates_for
 
 KioskOnly = roles(TABLE_CUSTOMER)
+
+
+class QrStartView(APIView):
+    """POST /api/v1/table/qr/{token}/start — a guest scanned the table's QR sticker.
+    Signs this phone in as the table's kiosk for a few hours (cookie only, no refresh token)."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "qr_start"
+
+    def post(self, request, token):
+        from . import qr
+
+        enforce_same_origin(request)
+        table, kiosk, access = qr.start_session(token)
+        body = {"user": session_payload(kiosk, via=qr.QR_VIA), "access": access, "expires_in": qr.session_hours() * 3600}
+        response = Response(body)
+        common = {"httponly": True, "secure": settings.AUTH_COOKIE_SECURE, "samesite": "Lax", "path": "/"}
+        response.set_cookie(settings.AUTH_COOKIE_ACCESS, access, max_age=qr.session_hours() * 3600, **common)
+        # A staff refresh cookie left on this phone must not swap the guest back into a staff login.
+        response.delete_cookie(settings.AUTH_COOKIE_REFRESH, path="/")
+        return response
 
 
 class KioskSessionView(APIView):
@@ -37,6 +66,8 @@ class KioskSessionView(APIView):
             "seats": table.seats,
             "active_order_id": str(active.id) if active else None,
             "active_order_status": active.status if active else None,
+            "ordering_mode": table.ordering_mode,
+            "via": (request.auth or {}).get("via"),
         })
 
 

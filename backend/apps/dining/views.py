@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 from apps.core.params import uuid_param
 from apps.core.permissions import CASHIER, MANAGER, TABLE_CUSTOMER, WAITER, PerMethodRoles, roles
 
-from . import selectors, services
+from . import qr, selectors, services
 from .models import DiningTable, Floor, TableRequest
 from .serializers import (
     DiningTableSerializer, FloorSerializer, KioskCredentialSerializer, TableCreateSerializer, TableRequestSerializer,
@@ -63,7 +63,8 @@ class TableListCreateView(APIView):
         qs = DiningTable.objects.filter(tenant=tenant, is_active=True).select_related("floor", "kiosk_user", "assigned_waiter")
         if floor := uuid_param(request.query_params, "floor"):
             qs = qs.filter(floor_id=floor)
-        return Response(DiningTableSerializer(qs, many=True, context=table_context(tenant)).data)
+        context = {**table_context(tenant), "show_qr": request.user.role == MANAGER}
+        return Response(DiningTableSerializer(qs, many=True, context=context).data)
 
     def post(self, request):
         data = TableCreateSerializer(data=request.data)
@@ -94,6 +95,48 @@ class TableCredentialsView(APIView):
         data.is_valid(raise_exception=True)
         kiosk = services.rotate_kiosk_credentials(request.user, table, data.validated_data)
         return Response({"table_id": str(table.id), "kiosk_email": kiosk.email})
+
+
+def _mode(request):
+    mode = str(request.data.get("mode", "")).upper()
+    if mode not in qr.MODES:
+        from apps.core.exceptions import BusinessRuleError
+
+        raise BusinessRuleError("mode must be TABLET or QR")
+    return mode
+
+
+class TableModeView(APIView):
+    """POST /api/v1/dining/tables/{id}/mode {mode: TABLET|QR} — the manager's switch on each table."""
+
+    permission_classes = [roles(MANAGER)]
+
+    def post(self, request, pk):
+        table = get_object_or_404(DiningTable, pk=pk, tenant=request.user.tenant, is_active=True)
+        table = qr.set_table_mode(request.user, table, _mode(request))
+        return Response(DiningTableSerializer(table, context={"show_qr": True}).data)
+
+
+class FloorModeView(APIView):
+    """POST /api/v1/dining/floors/{id}/mode {mode} — switch every table on a floor in one go."""
+
+    permission_classes = [roles(MANAGER)]
+
+    def post(self, request, pk):
+        floor = get_object_or_404(Floor, pk=pk, tenant=request.user.tenant, is_active=True)
+        changed = qr.set_floor_mode(request.user, floor, _mode(request))
+        return Response({"floor_id": str(floor.id), "changed": changed})
+
+
+class TableQrRotateView(APIView):
+    """POST /api/v1/dining/tables/{id}/qr/rotate — print a new sticker; the old one stops working."""
+
+    permission_classes = [roles(MANAGER)]
+
+    def post(self, request, pk):
+        table = get_object_or_404(DiningTable, pk=pk, tenant=request.user.tenant, is_active=True)
+        table = qr.rotate_qr(request.user, table)
+        return Response(DiningTableSerializer(table, context={"show_qr": True}).data)
 
 
 class TableRequestListCreateView(APIView):

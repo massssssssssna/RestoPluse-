@@ -149,7 +149,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_CLASSES": [],
-    "DEFAULT_THROTTLE_RATES": {"login": "20/min", "refresh": "60/min", "public_review": "30/min", "assistant": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "20/min", "refresh": "60/min", "public_review": "30/min", "assistant": "30/min", "qr_start": "120/min"},
 }
 
 SIMPLE_JWT = {
@@ -159,6 +159,8 @@ SIMPLE_JWT = {
     "USER_ID_CLAIM": "user_id",
     "SIGNING_KEY": env("JWT_SIGNING_KEY", default=SECRET_KEY),
 }
+# A guest's phone session after scanning a table's QR code (no refresh token: they scan again).
+QR_SESSION_HOURS = env.int("QR_SESSION_HOURS", default=3)
 AUTH_COOKIE_ACCESS = "rp_access"
 AUTH_COOKIE_REFRESH = "rp_refresh"
 AUTH_COOKIE_SECURE = env("COOKIE_SECURE")
