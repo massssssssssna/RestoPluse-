@@ -229,3 +229,16 @@ body {
 @layer base {
   .grid > * { min-width: 0; }
 }
+
+/* QR table cards: an A4 sheet of tent cards (named page, so the receipt's 80mm roll size doesn't apply). */
+.qr-print-root { display: none; }
+@page qrsheet { size: A4; margin: 10mm; }
+@media print {
+  body:has(.qr-print-root) > *:not(.qr-print-root) { display: none !important; }
+  body:has(.qr-print-root) .qr-print-root { display: block; page: qrsheet; }
+  .qr-print-root .qr-tent { break-inside: avoid; }
+  .qr-print-root, .qr-print-root * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
