@@ -22,7 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { LogoMark } from "@/components/brand/Logo";
-import { cartTotal, MenuPad, Plate, useCart } from "@/components/pos/MenuPad";
+import { cartTotal, MenuPad, useCart } from "@/components/pos/MenuPad";
 import { VoidButton } from "@/components/pos/VoidButton";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -629,7 +629,6 @@ function OrderCard({
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
         {o.items.map((it) => (
           <span key={it.id} className={cn("flex items-center gap-2 text-[13px]", it.voided_at && "text-ink-muted line-through")}>
-            <Plate tone="#9A4A2C" size={14} />
             <span className="tabular-nums-mono font-semibold">{it.qty}×</span> {it.item_name_snapshot}
             {it.notes && <span className="text-[11.5px] text-status-amber">({it.notes})</span>}
             {it.voided_at && <span className="text-[11px] no-underline">removed</span>}

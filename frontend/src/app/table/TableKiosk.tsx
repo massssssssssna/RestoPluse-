@@ -17,7 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
-import { cartTotal, Plate, useCart } from "@/components/pos/MenuPad";
+import { cartTotal, useCart } from "@/components/pos/MenuPad";
+import { Plate } from "@/components/pos/Plate";
 import { Button } from "@/components/ui/Button";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { Modal } from "@/components/ui/Overlay";
@@ -171,7 +172,7 @@ export function TableKiosk() {
           cart.lines.map((l) => {
             const m = s.menu.find((x) => x.id === l.menu_item_id)!;
             return (
-              <div key={l.menu_item_id} className="rounded-lg border border-hairline bg-surface p-3">
+              <div key={l.menu_item_id} className="glass rounded-xl p-3">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-medium">{m.name}</p>
@@ -296,7 +297,7 @@ export function TableKiosk() {
                     style={{ animationDelay: `${i * 40}ms` }}
                   >
                     <button onClick={() => setDetail(m.id)} className="relative flex w-[38%] shrink-0 items-center justify-center bg-[#F3F1EC]">
-                      <Plate tone={m.image_url ?? "#9A4A2C"} size={guest ? 92 : 112} className="transition-transform duration-500 group-hover:rotate-12" />
+                      <Plate name={m.name} category={m.category_name} size={guest ? 92 : 112} className="transition-transform duration-500 group-hover:scale-105" />
                       {m.is_trending && (
                         <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-white">
                           <Flame size={11} className="text-[#D9B6A3]" /> Trending
@@ -414,7 +415,7 @@ export function TableKiosk() {
       <Modal open={!!dish} onClose={() => setDetail(null)} title={dish?.name} subtitle={dish?.category_name} width={520}>
         {dish && (
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-5">
-            <Plate tone={dish.image_url ?? "#9A4A2C"} size={150} />
+            <Plate name={dish.name} category={dish.category_name} size={150} />
             <div className="w-full flex-1">
               <p className="text-[14px] leading-relaxed text-ink-secondary">{dish.description}</p>
               <p className="tabular-nums-mono mt-3 text-xl font-semibold">{formatPKR(dish.selling_price_pkr)}</p>

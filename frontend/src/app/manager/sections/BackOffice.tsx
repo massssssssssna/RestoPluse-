@@ -20,6 +20,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { Plate } from "@/components/pos/Plate";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, EmptyState } from "@/components/ui/Card";
@@ -98,7 +99,7 @@ export function MenuSection({ s }: { s: DemoState }) {
               <tr key={m.id} className="group hover:bg-surface-subtle/50">
                 <Td>
                   <div className="flex items-center gap-3">
-                    <span className="size-8 shrink-0 rounded-full border-4 border-[#F3F1EC]" style={{ background: m.image_url ?? "#9A4A2C" }} />
+                    <Plate name={m.name} category={m.category_name} size={34} />
                     <div className="min-w-0">
                       <p className="font-medium">{m.name}</p>
                       <p className="truncate text-[12px] text-ink-muted">{m.prep_minutes} min · {m.recipe.length} ingredients</p>
