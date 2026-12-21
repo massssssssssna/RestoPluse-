@@ -20,14 +20,21 @@ export class ApiClientError extends Error {
   }
 }
 
-/** One refresh at a time, shared by every request that got a 401. */
-let refreshing: Promise<boolean> | null = null;
+/**
+ * - "ok": new cookies are set.
+ * - "ended": the server said this login is over, so the user has to sign in again.
+ * - "unreachable": the server is down, restarting or busy. The login is still good: keep the screen and retry.
+ */
+export type RefreshResult = "ok" | "ended" | "unreachable";
 
-function refreshSession(): Promise<boolean> {
+/** One refresh at a time, shared by every request that got a 401 and by the websocket. */
+let refreshing: Promise<RefreshResult> | null = null;
+
+export function refreshSession(): Promise<RefreshResult> {
   if (!refreshing) {
     refreshing = fetch("/api/backend/auth/refresh", { method: "POST", credentials: "same-origin", cache: "no-store" })
-      .then((r) => r.ok)
-      .catch(() => false)
+      .then((r): RefreshResult => (r.ok ? "ok" : r.status === 401 || r.status === 403 ? "ended" : "unreachable"))
+      .catch((): RefreshResult => "unreachable")
       .finally(() => {
         window.setTimeout(() => (refreshing = null), 0);
       });
@@ -75,8 +82,15 @@ export async function backendFetch<T>(path: string, init: RequestInit = {}, retr
     cache: "no-store",
   });
 
-  if (response.status === 401 && retry && !cleanPath.startsWith("auth/")) {
-    if (await refreshSession()) return backendFetch<T>(path, init, false);
+  // A guest phone (QR) has no refresh token: its session ended, so go back through the table's sticker.
+  if (response.status === 401 && typeof document !== "undefined" && document.cookie.includes("rp_qr=")) {
+    goToLogin();
+  } else if (response.status === 401 && retry && (cleanPath === "auth/me" || !cleanPath.startsWith("auth/"))) {
+    const result = await refreshSession();
+    if (result === "ok") return backendFetch<T>(path, init, false);
+    if (result === "unreachable") {
+      throw new ApiClientError("Can't reach the RestoPulse server. Trying again shortly.", 503, "BACKEND_OFFLINE");
+    }
     goToLogin();
   }
 
@@ -106,6 +120,13 @@ export function rows<T>(data: T[] | { results: T[] }): T[] {
 
 function goToLogin(reason?: string) {
   if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
+  // A guest who scanned a table's QR code goes back through the sticker, never to the staff login.
+  const qr = document.cookie.split("; ").find((c) => c.startsWith("rp_qr="))?.slice("rp_qr=".length);
+  if (qr && !window.location.pathname.startsWith("/q/")) {
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = `/q/${qr}?again=1`;
+    return;
+  }
   const next = encodeURIComponent(window.location.pathname);
   // A full page load on purpose: it drops every cached screen and socket from the old session.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination

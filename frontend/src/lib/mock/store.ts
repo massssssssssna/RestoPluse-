@@ -26,6 +26,13 @@ const listeners = new Set<() => void>();
 let state: DemoState | null = null;
 const serverState = buildSeed(SERVER_ANCHOR);
 
+/** A QR sticker code (the live backend uses 32 random bytes; the demo only needs it unique). */
+function qrCode() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 function load(): DemoState {
   if (state) return state;
   try {
@@ -43,6 +50,11 @@ function load(): DemoState {
   state = buildSeed(Date.now());
   persist();
   return state;
+}
+
+/** Mock mode: the table whose QR sticker this is (the phone and the manager share this browser's storage). */
+export function mockTableByQr(token: string) {
+  return load().tables.find((t) => t.qr_token === token) ?? null;
 }
 
 function persist() {
@@ -896,6 +908,33 @@ export const demo = {
         active_order_id: null,
         is_active: true,
       });
+    });
+  },
+
+  /** Manager's switch: TABLET (iPad) or QR (guests scan the sticker). Switching back keeps the same sticker. */
+  setTableMode(tableId: string, mode: "TABLET" | "QR") {
+    update((s) => {
+      const t = s.tables.find((x) => x.id === tableId);
+      if (!t) return;
+      t.ordering_mode = mode;
+      if (mode === "QR" && !t.qr_token) t.qr_token = qrCode();
+    });
+  },
+
+  setFloorMode(floorId: string, mode: "TABLET" | "QR") {
+    update((s) => {
+      for (const t of s.tables.filter((x) => x.floor_id === floorId)) {
+        t.ordering_mode = mode;
+        if (mode === "QR" && !t.qr_token) t.qr_token = qrCode();
+      }
+    });
+  },
+
+  /** New sticker: the old QR code stops working. */
+  rotateTableQr(tableId: string) {
+    update((s) => {
+      const t = s.tables.find((x) => x.id === tableId);
+      if (t) t.qr_token = qrCode();
     });
   },
 

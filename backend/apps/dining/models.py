@@ -15,6 +15,9 @@ class Floor(TenantOwned):
         ordering = ["display_order", "name"]
 
 
+ORDERING_MODES = [("TABLET", "TABLET"), ("QR", "QR")]
+
+
 class DiningTable(TenantOwned):
     """A physical table. Each one owns a TABLE_CUSTOMER kiosk login (accounts.User.table)."""
 
@@ -25,9 +28,20 @@ class DiningTable(TenantOwned):
     assigned_waiter = models.ForeignKey(
         "accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_tables"
     )
+    # How guests order here: the table iPad, or their own phone via the QR sticker on the table.
+    ordering_mode = models.CharField(max_length=10, choices=ORDERING_MODES, default="TABLET")
+    # Printed inside the QR. Stays the same when the mode is switched off and on, so stickers keep working;
+    # "New QR code" replaces it. Never guessable (32 random bytes).
+    qr_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    # Raised to sign out every phone at this table (mode switched off, or a new QR code).
+    qr_version = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     archived_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
+
+    @property
+    def qr_on(self):
+        return self.ordering_mode == "QR"
 
     class Meta:
         db_table = "dining_tables"

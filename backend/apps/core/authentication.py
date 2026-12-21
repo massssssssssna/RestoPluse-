@@ -49,7 +49,13 @@ class TenantJWTAuthentication(JWTAuthentication):
                 raise InvalidToken("This account is disabled.")
             if user.token_version != validated.get("tv", 0):
                 raise InvalidToken("This login was signed out or its password changed.")
+            from apps.dining.qr import qr_session_valid
+
+            if not qr_session_valid(user, validated):
+                raise InvalidToken("Phone ordering at this table has ended. Scan the QR code again.")
             enforce_tenant_access(user)
+        # Orders sent from a guest's phone are tagged TABLE_QR instead of TABLE_KIOSK.
+        user.session_via = validated.get("via")
         bind_rls_for(user)
         return user, validated
 

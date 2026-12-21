@@ -8,11 +8,13 @@
 import { useSyncExternalStore } from "react";
 import { api, IS_LIVE } from "@/lib/api/client";
 import { ACTIVE_TENANT_ID } from "@/lib/mock/seed";
-import { DEMO_ACCOUNTS, DEMO_SESSION_EXTRA, ROLE_COOKIE, clearDemoSession } from "@/lib/session";
+import { DEMO_ACCOUNTS, DEMO_SESSION_EXTRA, QR_TABLE_COOKIE, ROLE_COOKIE, clearDemoSession, readCookie } from "@/lib/session";
 import type { SessionUserDTO, UserRole } from "@/lib/types/domain";
 
 let current: SessionUserDTO | null = null;
 let loading: Promise<void> | null = null;
+let unreachable = false;
+let retryTimer: number | undefined;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -24,6 +26,11 @@ function mockSession(): SessionUserDTO | null {
   const acc = DEMO_ACCOUNTS.find((a) => a.role === role);
   if (!acc) return null;
   const owner = acc.role === "PLATFORM_OWNER";
+  // A guest phone that scanned a table's QR sticker (mock mode keeps the table in a cookie).
+  const qr = acc.role === "TABLE_CUSTOMER" ? readCookie(QR_TABLE_COOKIE)?.split("|") : undefined;
+  const qrExtra: Partial<SessionUserDTO> = qr?.length === 4
+    ? { table_id: qr[0], table_name: qr[1], floor_id: qr[2], floor_name: qr[3], via: "qr", name: `${qr[1]} guest`, email: "" }
+    : {};
   return {
     id: `demo_${acc.role.toLowerCase()}`,
     name: acc.name,
@@ -34,6 +41,7 @@ function mockSession(): SessionUserDTO | null {
     tenant_city: owner ? null : "Islamabad",
     tenant_expires_at: null,
     ...DEMO_SESSION_EXTRA[acc.role],
+    ...qrExtra,
   };
 }
 
@@ -48,10 +56,16 @@ function load() {
     .get<SessionUserDTO>("auth/me")
     .then((me) => {
       current = me;
+      unreachable = false;
       emit();
     })
     .catch(() => {
-      loading = null; // allow a retry on the next subscribe
+      // Server down or restarting: say so on screen and keep trying until it answers.
+      loading = null;
+      unreachable = true;
+      emit();
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => listeners.size > 0 && load(), 4000);
     });
 }
 
@@ -66,6 +80,15 @@ export function useSession(): SessionUserDTO | null {
     subscribe,
     () => current,
     () => null
+  );
+}
+
+/** True while /auth/me can't be reached, so the loading screen can explain the wait. */
+export function useSessionUnreachable(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => unreachable,
+    () => false
   );
 }
 

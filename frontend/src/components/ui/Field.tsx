@@ -8,7 +8,7 @@ import {
 import { cn } from "@/lib/cn";
 
 const base =
-  "w-full rounded-md border border-hairline bg-surface px-3 text-sm text-ink placeholder:text-ink-muted/70 transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:bg-surface-subtle disabled:text-ink-muted";
+  "glass-input w-full rounded-lg px-3 text-sm text-ink placeholder:text-ink-muted/70 transition-all focus:border-accent/50 focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {

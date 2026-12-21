@@ -12,14 +12,18 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import AccessToken
 
 
-def session_still_valid(user_id, token_version) -> bool:
-    """True while the account is active, the login was not signed out and the restaurant may trade."""
+def session_still_valid(user_id, token_version, claims=None) -> bool:
+    """True while the account is active, the login was not signed out and the restaurant may trade.
+    A phone (QR) session also ends when its table leaves QR mode or gets a new QR code."""
     from apps.accounts.models import User
     from apps.core.db import rls_bypass
+    from apps.dining.qr import qr_session_valid
 
     with rls_bypass():
-        user = User.objects.select_related("tenant").filter(id=user_id, is_active=True).first()
+        user = User.objects.select_related("tenant", "table").filter(id=user_id, is_active=True).first()
         if not user or user.token_version != token_version:
+            return False
+        if claims is not None and not qr_session_valid(user, claims):
             return False
         if user.tenant and (user.tenant.status == "SUSPENDED" or not user.tenant.access_allowed()):
             return False
@@ -35,7 +39,7 @@ def _load_user(raw):
         token = AccessToken(raw)
     except TokenError:
         return None, None
-    if not session_still_valid(token["user_id"], token.get("tv", 0)):
+    if not session_still_valid(token["user_id"], token.get("tv", 0), token):
         return None, None
     with rls_bypass():
         user = User.objects.select_related("tenant").get(id=token["user_id"])

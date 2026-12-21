@@ -79,7 +79,9 @@ function toLogin(request: NextRequest, pathname: string) {
   const url = request.nextUrl.clone();
   url.pathname = "/login";
   url.search = `?next=${encodeURIComponent(pathname)}`;
-  return NextResponse.redirect(url);
+  const res = NextResponse.redirect(url);
+  res.headers.set("Cache-Control", "no-store");
+  return res;
 }
 
 export async function proxy(request: NextRequest) {
@@ -106,7 +108,17 @@ export async function proxy(request: NextRequest) {
     role = request.cookies.get(ROLE_COOKIE)?.value as UserRole | undefined;
   }
 
-  if (!role || !(role in ROLE_HOME)) return toLogin(request, pathname);
+  if (!role || !(role in ROLE_HOME)) {
+    // A guest phone whose QR session ended goes back through the table's sticker link.
+    const qr = request.cookies.get("rp_qr")?.value;
+    if (qr && portal === "/table") {
+      const url = request.nextUrl.clone();
+      url.pathname = `/q/${qr}`;
+      url.search = "?again=1";
+      return NextResponse.redirect(url);
+    }
+    return toLogin(request, pathname);
+  }
 
   let response: NextResponse;
   if (PORTAL_ROLES[portal] !== role) {
@@ -114,6 +126,7 @@ export async function proxy(request: NextRequest) {
     url.pathname = ROLE_HOME[role];
     url.search = "";
     response = NextResponse.redirect(url);
+    response.headers.set("Cache-Control", "no-store");
   } else if (renewedAccess) {
     // Let this same request (and the page's first API calls) see the new token.
     const headers = new Headers(request.headers);

@@ -10,6 +10,27 @@ import { NextResponse, type NextRequest } from "next/server";
 const DJANGO_API_BASE_URL = process.env.DJANGO_API_BASE_URL || "http://127.0.0.1:8000";
 const AUTH_COOKIES = ["rp_access", "rp_refresh"];
 
+function expectedOrigin(request: NextRequest): string {
+  const host =
+    request.headers.get("x-forwarded-host")?.split(",")[0].trim() ||
+    request.headers.get("host")?.trim();
+  if (!host) return request.nextUrl.origin;
+  const proto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ||
+    request.nextUrl.protocol.replace(/:$/, "");
+  return `${proto}://${host}`;
+}
+
+function isSameOrigin(request: NextRequest, origin: string): boolean {
+  try {
+    const incoming = new URL(origin);
+    const expected = new URL(expectedOrigin(request));
+    return incoming.origin.toLowerCase() === expected.origin.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 async function proxyToDjango(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   if (process.env.NEXT_PUBLIC_API_MODE !== "django") {
     return NextResponse.json(
@@ -42,7 +63,7 @@ async function proxyToDjango(request: NextRequest, context: { params: Promise<{ 
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
     const origin = request.headers.get("origin");
     const site = request.headers.get("sec-fetch-site");
-    if ((origin && origin !== request.nextUrl.origin) || (site && site !== "same-origin" && site !== "none")) {
+    if ((origin && !isSameOrigin(request, origin)) || (site && site !== "same-origin" && site !== "none")) {
       return NextResponse.json(
         { error: { code: "CROSS_SITE_BLOCKED", message: "This request came from another site and was blocked." } },
         { status: 403 }
@@ -59,7 +80,7 @@ async function proxyToDjango(request: NextRequest, context: { params: Promise<{ 
   if (cookieHeader) headers.set("cookie", cookieHeader);
 
   const accessToken = request.cookies.get("rp_access")?.value;
-  const isPublic = joined === "auth/login" || joined === "auth/refresh" || joined.startsWith("reviews/public");
+  const isPublic = joined === "auth/login" || joined === "auth/refresh" || joined.startsWith("reviews/public") || joined.startsWith("table/qr/");
   if (accessToken && !isPublic) headers.set("authorization", `Bearer ${accessToken}`);
 
   const hasBody = !["GET", "HEAD"].includes(request.method);

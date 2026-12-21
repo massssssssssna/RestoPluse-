@@ -28,12 +28,15 @@ class DiningTableSerializer(serializers.ModelSerializer):
     assigned_waiter_name = serializers.CharField(source="assigned_waiter.name", read_only=True, default=None)
     status = serializers.SerializerMethodField()
     active_order_id = serializers.SerializerMethodField()
+    ordering_mode = serializers.CharField(read_only=True)
+    # Only the manager sees the QR code (it opens ordering at this table).
+    qr_token = serializers.SerializerMethodField()
 
     class Meta:
         model = DiningTable
         fields = [
             "id", "tenant_id", "floor_id", "floor_name", "name", "seats", "kiosk_email", "assigned_waiter_id",
-            "assigned_waiter_name", "status", "active_order_id", "is_active",
+            "assigned_waiter_name", "status", "active_order_id", "ordering_mode", "qr_token", "is_active",
         ]
         read_only_fields = ["is_active"]
 
@@ -50,6 +53,9 @@ class DiningTableSerializer(serializers.ModelSerializer):
     def get_kiosk_email(self, obj):
         user = getattr(obj, "kiosk_user", None)
         return user.email if user else ""
+
+    def get_qr_token(self, obj):
+        return obj.qr_token if self.context.get("show_qr") and obj.qr_on else None
 
     def get_status(self, obj):
         return self.context.get("status_map", {}).get(obj.id, "AVAILABLE")

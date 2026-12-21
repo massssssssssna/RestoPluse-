@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LogOut, Menu, Mic, Search, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { CopperGlow } from "@/components/decor/Decor";
+import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { CommandPalette, type Command } from "./CommandPalette";
 import { cn } from "@/lib/cn";
 import { signOutEverywhere } from "@/lib/useSession";
@@ -144,8 +146,10 @@ export function AppShell<K extends string>({
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/90 backdrop-blur-md">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* soft light only: nothing moves behind figures people have to read */}
+        <CopperGlow className="opacity-60" />
+        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/85 shadow-[inset_0_1px_0_#fff] backdrop-blur-md">
           <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
             <button
               onClick={() => setOpen(true)}
@@ -182,7 +186,8 @@ export function AppShell<K extends string>({
             )}
           </div>
         </header>
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
+        <ConnectionBanner />
+        <main className="relative z-10 min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
         <CommandPalette open={palette} onClose={() => setPalette(false)} commands={allCommands} />
       </div>
     </div>

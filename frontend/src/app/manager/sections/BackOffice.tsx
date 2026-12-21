@@ -11,27 +11,35 @@ import {
   MessageSquareWarning,
   PackagePlus,
   Plus,
+  Printer,
+  QrCode,
+  RefreshCw,
   ShieldCheck,
+  Tablet,
   Star,
   UserPlus,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, EmptyState } from "@/components/ui/Card";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
-import { Drawer } from "@/components/ui/Overlay";
+import { Drawer, Modal } from "@/components/ui/Overlay";
+import { QrSheetPrint, QrTent, isLocalOnly, qrUrl, useSiteUrl } from "@/components/print/TableQr";
+import { useSession } from "@/lib/useSession";
 import { Segmented } from "@/components/ui/Segmented";
 import { Num, T, TableWrap, Td, Th } from "@/components/ui/Table";
 import { SearchBox, useShowMore, ViewMore } from "@/components/ui/ViewMore";
 import { StatementButton } from "./StatementButton";
 import { RankedBars } from "@/components/charts/Charts";
+import { Plate } from "@/components/pos/Plate";
 import { cn } from "@/lib/cn";
 import { formatPKR, formatPKTDateTime } from "@/lib/format";
 import { REFUND_LABEL, refundBreakdown } from "@/lib/mock/analytics";
 import { waiterRoster } from "@/lib/shifts";
 import type { DemoState } from "@/lib/mock/seed";
 import { demo } from "@/lib/data";
-import type { MenuItemDTO, OrderSnapshotDTO, StaffAccountDTO } from "@/lib/types/domain";
+import type { DiningTableDTO, MenuItemDTO, OrderSnapshotDTO, StaffAccountDTO, TableOrderingMode } from "@/lib/types/domain";
 
 /* ============================== Menu & recipes ============================== */
 
@@ -91,7 +99,7 @@ export function MenuSection({ s }: { s: DemoState }) {
               <tr key={m.id} className="group hover:bg-surface-subtle/50">
                 <Td>
                   <div className="flex items-center gap-3">
-                    <span className="size-8 shrink-0 rounded-full border-4 border-[#F3F1EC]" style={{ background: m.image_url ?? "#9A4A2C" }} />
+                    <Plate name={m.name} category={m.category_name} size={34} />
                     <div className="min-w-0">
                       <p className="font-medium">{m.name}</p>
                       <p className="truncate text-[12px] text-ink-muted">{m.prep_minutes} min · {m.recipe.length} ingredients</p>
@@ -353,6 +361,26 @@ export function FloorsSection({ s }: { s: DemoState }) {
   const tables = s.tables.filter((t) => t.floor_id === floor);
   const roster = waiterRoster(s);
   const onShift = roster.filter((w) => w.startedAt !== null);
+  const me = useSession();
+  const restaurant = me?.tenant_name ?? "Restaurant";
+  const site = useSiteUrl();
+  const [qrOpen, setQrOpen] = useState<string | null>(null);
+  const [rotateAsk, setRotateAsk] = useState<string | null>(null);
+  const [printing, setPrinting] = useState<DiningTableDTO[] | null>(null);
+  const qrTable = s.tables.find((t) => t.id === qrOpen) ?? null;
+  const modeOf = (t: DiningTableDTO): TableOrderingMode => t.ordering_mode ?? "TABLET";
+  const qrTables = tables.filter((t) => modeOf(t) === "QR" && t.qr_token);
+  const allQr = tables.length > 0 && tables.every((t) => modeOf(t) === "QR");
+
+  // Put the A4 sheet under <body>, print it, then take it away again.
+  function printCards(list: DiningTableDTO[]) {
+    if (!list.length) return;
+    setPrinting(list);
+    window.setTimeout(() => {
+      window.addEventListener("afterprint", () => setPrinting(null), { once: true });
+      window.print();
+    }, 60);
+  }
 
   // Passwords are shown once when made (never stored in the browser), so copy only the login email.
   function copy(t: (typeof tables)[number]) {
@@ -365,7 +393,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
     <Card>
       <CardHeader
         title="Floors, tables & table logins"
-        subtitle="Every table gets its own kiosk email and password, created in the same step."
+        subtitle="Each table takes orders from its iPad, or from guests' own phones through a QR code on the table."
         action={
           <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
             <Plus size={14} /> Add table
@@ -389,7 +417,29 @@ export function FloorsSection({ s }: { s: DemoState }) {
           <Input value={newFloor} onChange={(e) => setNewFloor(e.target.value)} placeholder="New floor name" className="h-8 w-40 text-[12.5px]" />
           <Button size="sm" type="submit" variant="ghost" disabled={!newFloor.trim()}>Add floor</Button>
         </form>
+        <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!tables.length}
+            onClick={() => void demo.setFloorMode(floor, allQr ? "TABLET" : "QR")}
+          >
+            {allQr ? <Tablet size={14} strokeWidth={1.75} /> : <QrCode size={14} strokeWidth={1.75} />}
+            {allQr ? "All back to tablets" : "Switch floor to QR"}
+          </Button>
+          <Button size="sm" variant="secondary" disabled={!qrTables.length} onClick={() => printCards(qrTables)}>
+            <Printer size={14} strokeWidth={1.75} /> Print QR cards
+            <span className="tabular-nums-mono text-ink-muted">{qrTables.length}</span>
+          </Button>
+        </div>
       </div>
+      {qrTables.length > 0 && isLocalOnly(site) && (
+        <p className="mx-4 mb-3 rounded-md border border-[#E7D6B8] bg-[#F7F0E3] px-3 py-2 text-[12px] text-[#6E5120] sm:mx-5">
+          These QR codes point to <span className="tabular-nums-mono">{site}</span>, which guests&apos; phones can&apos;t open. Set
+          <span className="tabular-nums-mono"> NEXT_PUBLIC_SITE_URL</span> to this computer&apos;s Wi-Fi address (for example
+          <span className="tabular-nums-mono"> http://192.168.1.5:3000</span>) or your domain before printing.
+        </p>
+      )}
       {/* Every waiter on shift serves every table; iPad orders go to whoever is least busy. */}
       <div className="mx-4 mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2.5 sm:mx-5">
         <span className="tabular-nums-mono mr-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
@@ -424,7 +474,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
       </div>
       <div className="grid gap-3 px-4 pb-5 sm:grid-cols-2 sm:px-5 xl:grid-cols-3">
         {tables.map((t) => (
-          <div key={t.id} className="rounded-lg border border-hairline bg-surface p-4">
+          <div key={t.id} className="glass rounded-xl p-4">
             <div className="flex items-start justify-between">
               <div>
                 <p className="font-display text-lg font-semibold">{t.name}</p>
@@ -432,7 +482,45 @@ export function FloorsSection({ s }: { s: DemoState }) {
               </div>
               <Badge tone={TABLE_TONE[t.status].tone} dot>{TABLE_TONE[t.status].label}</Badge>
             </div>
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-dashed border-hairline-strong bg-canvas px-3 py-2">
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="text-[11.5px] text-ink-muted">Guests order with</span>
+              <Segmented
+                value={modeOf(t)}
+                onChange={(m) => void demo.setTableMode(t.id, m)}
+                options={[
+                  { value: "TABLET", label: <span className="inline-flex items-center gap-1"><Tablet size={12} strokeWidth={1.75} /> Tablet</span> },
+                  { value: "QR", label: <span className="inline-flex items-center gap-1"><QrCode size={12} strokeWidth={1.75} /> QR code</span> },
+                ]}
+              />
+            </div>
+            {modeOf(t) === "QR" ? (
+              <div className="mt-2 flex items-center gap-3 rounded-md border border-dashed border-hairline-strong bg-canvas p-2.5">
+                <button
+                  onClick={() => setQrOpen(t.id)}
+                  className="flex size-[60px] shrink-0 items-center justify-center rounded border border-hairline bg-white"
+                  aria-label={`Show ${t.name} QR code`}
+                >
+                  {t.qr_token ? (
+                    <QRCodeSVG value={qrUrl(site, t.qr_token)} size={48} level="M" marginSize={0} />
+                  ) : (
+                    <QrCode size={22} strokeWidth={1.5} className="text-ink-muted" />
+                  )}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] font-medium">Phones scan to order</p>
+                  <p className="text-[11px] text-ink-muted">The iPad login is paused.</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    <Button size="sm" variant="secondary" onClick={() => setQrOpen(t.id)} disabled={!t.qr_token}>
+                      <Printer size={13} strokeWidth={1.75} /> View & print
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setRotateAsk(t.id)} aria-label={`New QR code for ${t.name}`}>
+                      <RefreshCw size={13} strokeWidth={1.75} /> New code
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-dashed border-hairline-strong bg-canvas px-3 py-2">
               <span className="min-w-0">
                 <span className="tabular-nums-mono block truncate text-[12px]">{t.kiosk_email}</span>
                 <span className="tabular-nums-mono block text-[11px] text-ink-muted">password ••••••••</span>
@@ -445,10 +533,69 @@ export function FloorsSection({ s }: { s: DemoState }) {
                 <KeyRound size={13} /> New password
               </Button>
             </div>
+            )}
           </div>
         ))}
         {!tables.length && <EmptyState className="sm:col-span-2 xl:col-span-3" title="No tables on this floor yet" body="Add a table to generate its kiosk login." />}
       </div>
+
+      <Modal
+        open={!!qrTable}
+        onClose={() => setQrOpen(null)}
+        title={qrTable ? `${qrTable.name} QR code` : ""}
+        subtitle="Stick it on the table. Guests scan it and order from their phone."
+        width={420}
+        footer={
+          <div className="flex w-full items-center justify-between gap-2">
+            {qrTable?.qr_token ? (
+              <a href={qrUrl(site, qrTable.qr_token)} target="_blank" rel="noreferrer" className="text-[12.5px] text-ink-secondary underline underline-offset-2 hover:text-ink">
+                Try it on this device
+              </a>
+            ) : <span />}
+            <Button variant="ink" onClick={() => qrTable && printCards([qrTable])}>
+              <Printer size={15} strokeWidth={1.75} /> Print card
+            </Button>
+          </div>
+        }
+      >
+        {qrTable && (
+          <div className="flex flex-col items-center gap-3 rounded-lg bg-surface-subtle py-6">
+            <QrTent table={qrTable} restaurant={restaurant} site={site} />
+            {qrTable.qr_token && (
+              <p className="tabular-nums-mono max-w-[300px] truncate text-[11px] text-ink-muted" title={qrUrl(site, qrTable.qr_token)}>
+                {qrUrl(site, qrTable.qr_token)}
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={!!rotateAsk}
+        onClose={() => setRotateAsk(null)}
+        title="Make a new QR code?"
+        subtitle="The sticker on this table stops working at once, and any phone ordering from it is signed out. Print and stick the new card."
+        width={420}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setRotateAsk(null)}>Keep the old one</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (rotateAsk) void demo.rotateTableQr(rotateAsk);
+                setQrOpen(rotateAsk);
+                setRotateAsk(null);
+              }}
+            >
+              <RefreshCw size={14} strokeWidth={1.75} /> Make new code
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[13px] text-ink-secondary">Use this if someone took a photo of the code or the sticker was damaged.</p>
+      </Modal>
+
+      {printing && <QrSheetPrint tables={printing} restaurant={restaurant} site={site} />}
 
       <Drawer
         open={adding}

@@ -6,13 +6,13 @@ type Size = "sm" | "md" | "lg" | "xl";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-accent text-white hover:bg-accent-hover border border-accent-hover/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]",
-  ink: "bg-ink text-white hover:bg-[#2a2a2d] border border-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]",
+    "gloss sheen bg-accent text-white hover:bg-accent-hover border border-accent-hover/40",
+  ink: "gloss sheen bg-ink text-white hover:bg-[#2a2a2d] border border-ink",
   secondary:
-    "bg-surface text-ink border border-hairline hover:border-hairline-strong hover:bg-surface-subtle",
+    "glass sheen text-ink hover:border-hairline-strong",
   ghost: "text-ink-secondary hover:text-ink hover:bg-surface-subtle border border-transparent",
-  danger: "bg-surface text-status-red border border-[#E4C4BE] hover:bg-[#F7ECE9]",
-  success: "bg-status-green text-white border border-[#355B41] hover:bg-[#355B41]",
+  danger: "glass text-status-red border-[#E4C4BE] hover:border-status-red/50",
+  success: "gloss sheen bg-status-green text-white border border-[#355B41] hover:bg-[#355B41]",
 };
 
 const sizes: Record<Size, string> = {
@@ -36,7 +36,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       className={cn(
-        "inline-flex select-none items-center justify-center whitespace-nowrap rounded-md font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-45 active:translate-y-px",
+        "inline-flex select-none items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-45 active:translate-y-px",
         variants[variant],
         sizes[size],
         className

@@ -26,8 +26,8 @@ export function Kpi({
   return (
     <div
       className={cn(
-        "relative flex flex-col justify-between gap-3 bg-surface p-4 sm:p-5",
-        tone === "alert" && "bg-[#FFFBF7]",
+        "sheen flex flex-col justify-between gap-3 bg-gradient-to-br from-white to-[#FAF6F0] p-4 sm:p-5",
+        tone === "alert" && "to-[#FBEFDF]",
         className
       )}
     >
@@ -52,7 +52,7 @@ export function KpiStrip({ children, className }: { children: ReactNode; classNa
   return (
     <div
       className={cn(
-        "grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline lg:grid-cols-4",
+        "grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hairline bg-hairline shadow-[0_12px_28px_-18px_rgba(94,47,30,0.28)] lg:grid-cols-4",
         className
       )}
     >

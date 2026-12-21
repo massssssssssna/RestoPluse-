@@ -142,6 +142,7 @@ const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
       status: info.active_order_id ? "OCCUPIED" : "AVAILABLE",
       active_order_id: info.active_order_id,
       is_active: true,
+      ordering_mode: info.ordering_mode ?? "TABLET",
     };
     return { tables: [table], orders: orders.map((o) => toOrder(o)) };
   },
@@ -222,12 +223,20 @@ const PLAN: Record<UserRole, { first: Key[]; poll: Key[] }> = {
   TABLE_CUSTOMER: { first: ["kioskMenu", "kiosk"], poll: ["kiosk"] },
 };
 
+/** Resources whose last load failed; the next poll asks for them again. */
+const missing = new Set<Key>();
+
 async function load(keys: Key[]) {
   const results = await Promise.allSettled(keys.map((k) => LOADERS[k]()));
   let merged: Partial<DemoState> = {};
   results.forEach((r, i) => {
-    if (r.status === "fulfilled") merged = { ...merged, ...r.value };
-    else console.warn(`[live] ${keys[i]} failed`, r.reason);
+    if (r.status === "fulfilled") {
+      missing.delete(keys[i]);
+      merged = { ...merged, ...r.value };
+      return;
+    }
+    missing.add(keys[i]);
+    console.warn(`[live] ${keys[i]} failed`, r.reason);
   });
   patch(merged);
   return results;
@@ -262,11 +271,18 @@ export async function startLive(user: SessionUserDTO) {
   session = user;
   state = empty();
   const plan = PLAN[user.role];
-  const results = await load(plan.first);
-  if (results.every((r) => r.status === "rejected")) notify({ tone: "error", text: "Couldn't load data from the server. Is Django running?" });
+  // Nothing arrived at all: stay on the loading screen and try again instead of opening an empty portal.
+  for (let tries = 0; ; tries++) {
+    const results = await load(plan.first);
+    if (started !== user.id) return;
+    if (results.some((r) => r.status === "fulfilled")) break;
+    if (tries === 0) notify({ tone: "error", text: "Can't reach the RestoPulse server. Trying again every few seconds." });
+    await new Promise((done) => window.setTimeout(done, 5000));
+    if (started !== user.id) return;
+  }
   patch({ live: { ready: true, analytics: state.live?.analytics ?? null } });
 
-  const poll = window.setInterval(() => void load(plan.poll), 30_000);
+  const poll = window.setInterval(() => void load([...new Set([...plan.poll, ...missing])]), 30_000);
   stopFns.push(() => window.clearInterval(poll));
   if (user.role === "MANAGER") {
     const slow = window.setInterval(() => void load(["analytics", "refunds", "shifts", "reviews"]), 120_000);
@@ -294,6 +310,7 @@ export async function startLive(user: SessionUserDTO) {
 export function stopLive() {
   stopFns.forEach((f) => f());
   stopFns = [];
+  missing.clear();
   started = null;
 }
 
@@ -634,6 +651,21 @@ export const live = {
       ["tables", "audit"]
     );
     if (ok) notify({ tone: "info", text: `Table T-${n} kiosk login: t${n}@${domain} · temporary password ${password}` });
+  },
+
+  /** Manager's switch on a table: TABLET (iPad) or QR (guests scan the sticker with their phone). */
+  async setTableMode(tableId: string, mode: "TABLET" | "QR") {
+    await run(() => api.post(`dining/tables/${tableId}/mode`, { mode }), ["tables", "audit"]);
+  },
+
+  async setFloorMode(floorId: string, mode: "TABLET" | "QR") {
+    const out = await run(() => api.post<{ changed: number }>(`dining/floors/${floorId}/mode`, { mode }), ["tables", "audit"]);
+    if (out) notify({ tone: "info", text: `${out.changed} table${out.changed === 1 ? "" : "s"} switched to ${mode === "QR" ? "QR ordering" : "tablets"}.` });
+  },
+
+  /** New sticker: the old QR stops working and phones using it are signed out. */
+  async rotateTableQr(tableId: string) {
+    await run(() => api.post(`dining/tables/${tableId}/qr/rotate`), ["tables", "audit"]);
   },
 
   /** New kiosk password (old iPad session is signed out). Shown once, never stored. */

@@ -2,30 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { Minus, Plus, Search, Flame, Leaf } from "lucide-react";
+import { Plate } from "@/components/pos/Plate";
 import { cn } from "@/lib/cn";
 import { formatPKR } from "@/lib/format";
 import type { DraftLine } from "@/lib/mock/store";
 import type { MenuCategoryDTO, MenuItemDTO } from "@/lib/types/domain";
-
-/** Illustrated plate used instead of stock photos: a warm glaze in the dish's tone. */
-export function Plate({ tone, size = 56, className }: { tone: string; size?: number; className?: string }) {
-  return (
-    <span
-      className={cn("relative inline-block shrink-0 rounded-full", className)}
-      style={{
-        width: size,
-        height: size,
-        background: `radial-gradient(circle at 50% 50%, ${tone} 0 34%, color-mix(in oklab, ${tone} 55%, #3b1d0e) 35% 44%, #F3F1EC 45% 62%, #E2DED6 63% 64%, #FBFAF7 65%)`,
-        boxShadow: "0 1px 0 rgba(22,22,24,0.06), inset 0 0 0 1px rgba(22,22,24,0.05)",
-      }}
-    >
-      <span
-        className="absolute rounded-full"
-        style={{ left: "30%", top: "28%", width: "16%", height: "10%", background: "rgba(255,255,255,0.35)", transform: "rotate(-30deg)" }}
-      />
-    </span>
-  );
-}
 
 export function useCart() {
   const [lines, setLines] = useState<DraftLine[]>([]);
@@ -108,7 +89,7 @@ export function MenuPad({
                 off && "opacity-50"
               )}
             >
-              <Plate tone={m.image_url ?? "#9A4A2C"} size={large ? 64 : 52} />
+              <Plate name={m.name} category={m.category_name} size={large ? 64 : 52} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14.5px] font-semibold text-ink">{m.name}</p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-muted">

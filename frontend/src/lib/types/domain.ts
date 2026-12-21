@@ -14,7 +14,10 @@ export type UserRole =
 
 export type TenantStatus = "ACTIVE" | "EXPIRING_SOON" | "EXPIRED" | "SUSPENDED";
 
-export type OrderSource = "WAITER" | "TABLE_KIOSK" | "CASHIER_WALKIN";
+export type OrderSource = "WAITER" | "TABLE_KIOSK" | "TABLE_QR" | "CASHIER_WALKIN";
+
+/** How guests order at a table: its iPad, or their own phone through the QR sticker. */
+export type TableOrderingMode = "TABLET" | "QR";
 
 export type OrderStatus =
   | "PENDING"
@@ -47,11 +50,15 @@ export interface SessionUserDTO {
   tenant_id: string | null;
   tenant_name: string | null;
   tenant_city: string | null;
+  tenant_address?: string | null;
+  tenant_phone?: string | null;
   tenant_expires_at: string | null;
   floor_id?: string | null;
   floor_name?: string | null;
   table_id?: string | null;
   table_name?: string | null;
+  /** "qr" when a guest opened the table on their own phone by scanning its QR code. */
+  via?: "qr" | null;
 }
 
 export interface TenantDTO {
@@ -110,6 +117,10 @@ export interface DiningTableDTO {
   /** The waiter whose section this table is in. */
   assigned_waiter_id?: string | null;
   assigned_waiter_name?: string | null;
+  /** TABLET (iPad kiosk) or QR (guests scan the sticker with their phone). */
+  ordering_mode?: TableOrderingMode;
+  /** The code inside the table's QR sticker. Only the manager receives it, and only in QR mode. */
+  qr_token?: string | null;
 }
 
 export interface TableKioskSessionDTO {
@@ -123,6 +134,8 @@ export interface TableKioskSessionDTO {
   seats: number;
   active_order_id: string | null;
   active_order_status: OrderStatus | null;
+  ordering_mode?: TableOrderingMode;
+  via?: "qr" | null;
 }
 
 export interface MenuCategoryDTO {

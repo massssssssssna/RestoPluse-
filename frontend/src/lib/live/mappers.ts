@@ -98,7 +98,7 @@ export function toAnalytics(raw: {
   const hourLabel = (h: number) => (h === 12 ? "12p" : h === 0 || h === 24 ? "12a" : h > 12 ? `${h - 12}p` : `${h}a`);
   const peakHours = raw.peak.map((p) => ({
     hour: hourLabel(n(p.hour)),
-    table: n(p.TABLE_KIOSK),
+    table: n(p.TABLE_KIOSK) + n(p.TABLE_QR),
     waiter: n(p.WAITER),
     takeaway: n(p.TAKEAWAY) + n(p.CASHIER_WALKIN),
   }));

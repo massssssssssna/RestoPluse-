@@ -17,7 +17,8 @@ from apps.menu.models import MenuCategory
 from .base import ApiTestCase
 from .factories import make_owner, make_restaurant
 
-PUBLIC = {"api/v1/auth/login", "api/v1/auth/refresh", "api/v1/reviews/public", "api/health"}
+PUBLIC = {"api/v1/auth/login", "api/v1/auth/refresh", "api/v1/reviews/public", "api/health",
+          "api/v1/table/qr/<str:token>/start"}  # a guest scans the table QR (token checked inside)
 ROLES = ["MANAGER", "WAITER", "CASHIER", "KDS", "TABLE_CUSTOMER"]
 
 
