@@ -37,6 +37,14 @@ def _kiosk(table):
     return User.objects.filter(table=table, role="TABLE_CUSTOMER").first()
 
 
+def _tell_screens(table):
+    """After the commit, phones and the iPad at this table re-check their login right away."""
+    from apps.realtime.publish import publish_table_session_check
+
+    table_id = table.pk
+    transaction.on_commit(lambda: publish_table_session_check(table_id))
+
+
 def _apply_mode(table, mode):
     """Switch one table without saving the audit line. Returns True if anything changed."""
     if mode not in MODES:
@@ -54,6 +62,7 @@ def _apply_mode(table, mode):
         table.qr_version += 1  # every phone at this table is signed out now
     table.ordering_mode = mode
     table.save(update_fields=["ordering_mode", "qr_token", "qr_version"])
+    _tell_screens(table)
     return True
 
 
@@ -81,6 +90,7 @@ def rotate_qr(manager, table):
     table.qr_token = _new_token()
     table.qr_version += 1
     table.save(update_fields=["qr_token", "qr_version"])
+    _tell_screens(table)
     record_event(manager, "TABLE_QR_ROTATED", f"{table.floor.name} · {table.name}")
     return table
 

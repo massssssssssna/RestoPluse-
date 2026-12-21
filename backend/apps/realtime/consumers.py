@@ -63,6 +63,15 @@ class _TenantSocket(AsyncJsonWebsocketConsumer):
         if content.get("type") == "ping":
             await self.send_json({"event": "pong"})
 
+    async def session_check(self, message):
+        """Sent when a table's switch changes: end this socket now if its login no longer holds."""
+        user, token = self.scope.get("user"), self.scope.get("token")
+        if user is None or token is None:
+            return
+        if not await database_sync_to_async(session_still_valid)(user.id, token.get("tv", 0), token):
+            await self.send_json({"event": "session.ended"})
+            await self.close(code=4401)
+
     async def broadcast(self, message):
         await self.send_json(message["payload"])
 
