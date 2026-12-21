@@ -10,7 +10,7 @@ Rules
   someone still on shift picks them up.
 """
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, Exists, OuterRef
 
 from apps.accounts.models import User
 from apps.audit.services import record_event
@@ -32,9 +32,10 @@ def is_on_shift(waiter) -> bool:
 
 
 def on_shift_waiters(tenant_id):
-    return User.objects.filter(
-        tenant_id=tenant_id, role="WAITER", is_active=True, waiter_shifts__ended_at__isnull=True
-    ).distinct()
+    # Exists(), not `waiter_shifts__ended_at__isnull=True`: that join also matches waiters who never
+    # started any shift (LEFT JOIN gives NULL), which let off-shift waiters receive kiosk orders.
+    open_shift = WaiterShift.objects.filter(waiter=OuterRef("pk"), ended_at__isnull=True)
+    return User.objects.filter(tenant_id=tenant_id, role="WAITER", is_active=True).filter(Exists(open_shift))
 
 
 def least_busy_waiter(tenant_id):
