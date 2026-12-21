@@ -89,6 +89,22 @@ export async function proxy(request: NextRequest) {
   const portal = Object.keys(PORTAL_ROLES).find((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (!portal) return NextResponse.next();
 
+  // A browser that scanned a table's QR code opens /table as that guest, from its own cookie
+  // (rp_guest), whatever staff login the same browser also holds for its other tabs.
+  const qrCode = request.cookies.get("rp_qr")?.value;
+  if (portal === "/table" && qrCode) {
+    const guest = LIVE
+      ? (await readAccessToken(request.cookies.get("rp_guest")?.value))?.role
+      : request.cookies.get("rp_qr_table")?.value && "TABLE_CUSTOMER";
+    if (guest === "TABLE_CUSTOMER") return NextResponse.next();
+    const url = request.nextUrl.clone();
+    url.pathname = `/q/${qrCode}`;
+    url.search = "?again=1";
+    const res = NextResponse.redirect(url);
+    res.headers.set("Cache-Control", "no-store");
+    return res;
+  }
+
   let role: UserRole | undefined;
   let renewed: string[] | null = null;
   let renewedAccess: string | null = null;
@@ -108,17 +124,7 @@ export async function proxy(request: NextRequest) {
     role = request.cookies.get(ROLE_COOKIE)?.value as UserRole | undefined;
   }
 
-  if (!role || !(role in ROLE_HOME)) {
-    // A guest phone whose QR session ended goes back through the table's sticker link.
-    const qr = request.cookies.get("rp_qr")?.value;
-    if (qr && portal === "/table") {
-      const url = request.nextUrl.clone();
-      url.pathname = `/q/${qr}`;
-      url.search = "?again=1";
-      return NextResponse.redirect(url);
-    }
-    return toLogin(request, pathname);
-  }
+  if (!role || !(role in ROLE_HOME)) return toLogin(request, pathname);
 
   let response: NextResponse;
   if (PORTAL_ROLES[portal] !== role) {

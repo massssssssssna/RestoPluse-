@@ -58,7 +58,8 @@ export const DEMO_SESSION_EXTRA: Partial<Record<UserRole, Partial<SessionUserDTO
 
 export function setDemoSession(account: DemoAccount) {
   const maxAge = 60 * 60 * 12;
-  clearQrSession();
+  // Only a table iPad takes over the table screen; a staff login leaves a guest tab alone.
+  if (account.role === "TABLE_CUSTOMER") clearQrSession();
   document.cookie = `${ROLE_COOKIE}=${account.role}; path=/; max-age=${maxAge}; samesite=lax`;
   document.cookie = `${NAME_COOKIE}=${encodeURIComponent(account.name)}; path=/; max-age=${maxAge}; samesite=lax`;
 }
@@ -66,7 +67,6 @@ export function setDemoSession(account: DemoAccount) {
 export function clearDemoSession() {
   document.cookie = `${ROLE_COOKIE}=; path=/; max-age=0`;
   document.cookie = `${NAME_COOKIE}=; path=/; max-age=0`;
-  clearQrSession();
 }
 
 /* ------------------------------ QR ordering on a guest's phone ------------------------------ */
@@ -90,13 +90,28 @@ export function setQrSession(token: string, mockTable?: { id: string; name: stri
   if (mockTable) {
     const packed = [mockTable.id, mockTable.name, mockTable.floor_id, mockTable.floor_name].join("|");
     document.cookie = `${QR_TABLE_COOKIE}=${encodeURIComponent(packed)}; ${tail}`;
-    document.cookie = `${ROLE_COOKIE}=TABLE_CUSTOMER; ${tail}`;
   }
 }
 
 export function clearQrSession() {
   document.cookie = `${QR_COOKIE}=; path=/; max-age=0`;
   document.cookie = `${QR_TABLE_COOKIE}=; path=/; max-age=0`;
+}
+
+/** Sent by the table screens of a browser that scanned a QR code: the BFF then uses the guest's own
+ *  cookie (rp_guest) instead of the staff login (rp_access), so both can live in one browser. */
+export const GUEST_HEADER = "x-rp-as";
+
+/** Pages a QR guest uses: the scan page and the table ordering screen. */
+export function isGuestPath(pathname: string): boolean {
+  return pathname === "/table" || pathname.startsWith("/table/") || pathname.startsWith("/q/");
+}
+
+/** True when this tab is a guest's ordering screen (it scanned a QR code). Staff pages in other tabs
+ *  of the same browser keep using the staff login. */
+export function onGuestPage(): boolean {
+  if (typeof window === "undefined") return false;
+  return isGuestPath(window.location.pathname) && readCookie(QR_COOKIE) !== null;
 }
 
 /** Where a QR guest goes when the phone session has ended: back through the sticker's link. */

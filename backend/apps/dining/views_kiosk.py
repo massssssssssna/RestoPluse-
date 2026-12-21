@@ -39,9 +39,8 @@ class QrStartView(APIView):
         body = {"user": session_payload(kiosk, via=qr.QR_VIA), "access": access, "expires_in": qr.session_hours() * 3600}
         response = Response(body)
         common = {"httponly": True, "secure": settings.AUTH_COOKIE_SECURE, "samesite": "Lax", "path": "/"}
-        response.set_cookie(settings.AUTH_COOKIE_ACCESS, access, max_age=qr.session_hours() * 3600, **common)
-        # A staff refresh cookie left on this phone must not swap the guest back into a staff login.
-        response.delete_cookie(settings.AUTH_COOKIE_REFRESH, path="/")
+        # Own cookie: a staff login already in this browser (rp_access / rp_refresh) is left untouched.
+        response.set_cookie(settings.AUTH_COOKIE_GUEST, access, max_age=qr.session_hours() * 3600, **common)
         return response
 
 

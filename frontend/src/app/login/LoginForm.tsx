@@ -77,7 +77,8 @@ export function LoginForm() {
     setError(null);
     try {
       const res = await api.post<{ user: SessionUserDTO }>("auth/login", { email: mail.trim(), password: pass });
-      clearQrSession();
+      // A table iPad login takes over the table screen; a staff login leaves a guest tab alone.
+      if (res.user.role === "TABLE_CUSTOMER") clearQrSession();
       primeSession(res.user);
       goHome(res.user.role);
     } catch (err) {

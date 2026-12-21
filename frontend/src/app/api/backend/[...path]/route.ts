@@ -9,6 +9,8 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 const DJANGO_API_BASE_URL = process.env.DJANGO_API_BASE_URL || "http://127.0.0.1:8000";
 const AUTH_COOKIES = ["rp_access", "rp_refresh"];
+/** A guest phone's QR session. Kept apart from the staff login so one browser can hold both. */
+const GUEST_COOKIE = "rp_guest";
 
 function expectedOrigin(request: NextRequest): string {
   const host =
@@ -71,15 +73,20 @@ async function proxyToDjango(request: NextRequest, context: { params: Promise<{ 
     }
   }
 
-  const cookieHeader = AUTH_COOKIES.map((name) => {
-    const value = request.cookies.get(name)?.value;
-    return value ? `${name}=${value}` : null;
-  })
-    .filter(Boolean)
-    .join("; ");
+  // A guest's table screen (x-rp-as: guest) speaks only as the guest: no staff cookie goes upstream,
+  // so a staff login in another tab of this browser can never act for it, nor the other way round.
+  const asGuest = request.headers.get("x-rp-as") === "guest";
+  const cookieHeader = asGuest
+    ? ""
+    : AUTH_COOKIES.map((name) => {
+        const value = request.cookies.get(name)?.value;
+        return value ? `${name}=${value}` : null;
+      })
+        .filter(Boolean)
+        .join("; ");
   if (cookieHeader) headers.set("cookie", cookieHeader);
 
-  const accessToken = request.cookies.get("rp_access")?.value;
+  const accessToken = request.cookies.get(asGuest ? GUEST_COOKIE : "rp_access")?.value;
   const isPublic = joined === "auth/login" || joined === "auth/refresh" || joined.startsWith("reviews/public") || joined.startsWith("table/qr/");
   if (accessToken && !isPublic) headers.set("authorization", `Bearer ${accessToken}`);
 
@@ -110,8 +117,9 @@ async function proxyToDjango(request: NextRequest, context: { params: Promise<{ 
   for (const cookie of upstream.headers.getSetCookie()) responseHeaders.append("set-cookie", cookie);
 
   // Always clear the session cookies on logout, even if the access token had already expired.
+  // A guest leaving clears only the guest cookie.
   if (joined === "auth/logout") {
-    for (const name of AUTH_COOKIES) {
+    for (const name of asGuest ? [GUEST_COOKIE] : AUTH_COOKIES) {
       responseHeaders.append("set-cookie", `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`);
     }
     if (upstream.status === 401) {
@@ -120,7 +128,8 @@ async function proxyToDjango(request: NextRequest, context: { params: Promise<{ 
   }
 
   // Tokens stay in HttpOnly cookies: strip them from login/refresh JSON before it reaches the page.
-  if ((joined === "auth/login" || joined === "auth/refresh") && upstream.ok) {
+  const startsQr = joined.startsWith("table/qr/") && joined.endsWith("/start");
+  if ((joined === "auth/login" || joined === "auth/refresh" || startsQr) && upstream.ok) {
     const body = (await upstream.json()) as Record<string, unknown>;
     delete body.access;
     delete body.refresh;

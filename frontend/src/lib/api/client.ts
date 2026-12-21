@@ -1,3 +1,5 @@
+import { GUEST_HEADER, QR_COOKIE, onGuestPage, readCookie } from "@/lib/session";
+
 export type ApiMode = "mock" | "django";
 
 export function getApiMode(): ApiMode {
@@ -74,6 +76,8 @@ export async function backendFetch<T>(path: string, init: RequestInit = {}, retr
   if (!headers.has("Content-Type") && init.body) {
     headers.set("Content-Type", "application/json");
   }
+  const guest = onGuestPage();
+  if (guest) headers.set(GUEST_HEADER, "guest");
 
   const response = await fetch(`/api/backend/${cleanPath}`, {
     ...init,
@@ -83,7 +87,7 @@ export async function backendFetch<T>(path: string, init: RequestInit = {}, retr
   });
 
   // A guest phone (QR) has no refresh token: its session ended, so go back through the table's sticker.
-  if (response.status === 401 && typeof document !== "undefined" && document.cookie.includes("rp_qr=")) {
+  if (response.status === 401 && guest) {
     goToLogin();
   } else if (response.status === 401 && retry && (cleanPath === "auth/me" || !cleanPath.startsWith("auth/"))) {
     const result = await refreshSession();
@@ -111,6 +115,7 @@ export const api = {
   post: <T>(path: string, body?: unknown, headers?: HeadersInit) =>
     backendFetch<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), headers }),
   patch: <T>(path: string, body: unknown) => backendFetch<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
+  del: <T>(path: string) => backendFetch<T>(path, { method: "DELETE" }),
 };
 
 /** DRF list endpoints are either plain arrays or {count, results} pages. */
@@ -121,10 +126,12 @@ export function rows<T>(data: T[] | { results: T[] }): T[] {
 function goToLogin(reason?: string) {
   if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
   // A guest who scanned a table's QR code goes back through the sticker, never to the staff login.
-  const qr = document.cookie.split("; ").find((c) => c.startsWith("rp_qr="))?.slice("rp_qr=".length);
-  if (qr && !window.location.pathname.startsWith("/q/")) {
+  // Only on the guest's own table screen: a staff tab in the same browser goes to the staff login.
+  const qr = onGuestPage() ? readCookie(QR_COOKIE) : null;
+  if (qr) {
+    if (window.location.pathname.startsWith("/q/")) return;
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = `/q/${qr}?again=1`;
+    window.location.href = `/q/${encodeURIComponent(qr)}?again=1`;
     return;
   }
   const next = encodeURIComponent(window.location.pathname);

@@ -121,8 +121,9 @@ class LogoutView(APIView):
         user = request.user
         if (request.auth or {}).get("via") == "qr":
             # A guest's phone leaves on its own; the table and the other phones stay signed in.
+            # Only the guest cookie goes: a staff login in the same browser stays signed in.
             response = Response(status=status.HTTP_204_NO_CONTENT)
-            clear_auth_cookies(response)
+            response.delete_cookie(settings.AUTH_COOKIE_GUEST, path="/")
             return response
         with rls_bypass():
             raw = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
