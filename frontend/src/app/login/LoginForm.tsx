@@ -20,7 +20,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { cn } from "@/lib/cn";
-import { DEMO_ACCOUNTS, ROLE_HOME, ROLE_LABEL, setDemoSession, type DemoAccount } from "@/lib/session";
+import { DEMO_ACCOUNTS, ROLE_HOME, ROLE_LABEL, clearQrSession, setDemoSession, type DemoAccount } from "@/lib/session";
 import { api, ApiClientError, IS_LIVE } from "@/lib/api/client";
 import { primeSession } from "@/lib/useSession";
 import type { SessionUserDTO, UserRole } from "@/lib/types/domain";
@@ -68,6 +68,7 @@ export function LoginForm() {
     setError(null);
     try {
       const res = await api.post<{ user: SessionUserDTO }>("auth/login", { email: mail.trim(), password: pass });
+      clearQrSession();
       primeSession(res.user);
       goHome(res.user.role);
     } catch (err) {

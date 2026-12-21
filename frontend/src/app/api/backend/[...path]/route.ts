@@ -59,7 +59,7 @@ async function proxyToDjango(request: NextRequest, context: { params: Promise<{ 
   if (cookieHeader) headers.set("cookie", cookieHeader);
 
   const accessToken = request.cookies.get("rp_access")?.value;
-  const isPublic = joined === "auth/login" || joined === "auth/refresh" || joined.startsWith("reviews/public");
+  const isPublic = joined === "auth/login" || joined === "auth/refresh" || joined.startsWith("reviews/public") || joined.startsWith("table/qr/");
   if (accessToken && !isPublic) headers.set("authorization", `Bearer ${accessToken}`);
 
   const hasBody = !["GET", "HEAD"].includes(request.method);

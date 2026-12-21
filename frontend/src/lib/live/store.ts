@@ -142,6 +142,7 @@ const LOADERS: Record<Key, () => Promise<Partial<DemoState>>> = {
       status: info.active_order_id ? "OCCUPIED" : "AVAILABLE",
       active_order_id: info.active_order_id,
       is_active: true,
+      ordering_mode: info.ordering_mode ?? "TABLET",
     };
     return { tables: [table], orders: orders.map((o) => toOrder(o)) };
   },
@@ -634,6 +635,21 @@ export const live = {
       ["tables", "audit"]
     );
     if (ok) notify({ tone: "info", text: `Table T-${n} kiosk login: t${n}@${domain} · temporary password ${password}` });
+  },
+
+  /** Manager's switch on a table: TABLET (iPad) or QR (guests scan the sticker with their phone). */
+  async setTableMode(tableId: string, mode: "TABLET" | "QR") {
+    await run(() => api.post(`dining/tables/${tableId}/mode`, { mode }), ["tables", "audit"]);
+  },
+
+  async setFloorMode(floorId: string, mode: "TABLET" | "QR") {
+    const out = await run(() => api.post<{ changed: number }>(`dining/floors/${floorId}/mode`, { mode }), ["tables", "audit"]);
+    if (out) notify({ tone: "info", text: `${out.changed} table${out.changed === 1 ? "" : "s"} switched to ${mode === "QR" ? "QR ordering" : "tablets"}.` });
+  },
+
+  /** New sticker: the old QR stops working and phones using it are signed out. */
+  async rotateTableQr(tableId: string) {
+    await run(() => api.post(`dining/tables/${tableId}/qr/rotate`), ["tables", "audit"]);
   },
 
   /** New kiosk password (old iPad session is signed out). Shown once, never stored. */

@@ -58,6 +58,7 @@ export const DEMO_SESSION_EXTRA: Partial<Record<UserRole, Partial<SessionUserDTO
 
 export function setDemoSession(account: DemoAccount) {
   const maxAge = 60 * 60 * 12;
+  clearQrSession();
   document.cookie = `${ROLE_COOKIE}=${account.role}; path=/; max-age=${maxAge}; samesite=lax`;
   document.cookie = `${NAME_COOKIE}=${encodeURIComponent(account.name)}; path=/; max-age=${maxAge}; samesite=lax`;
 }
@@ -65,4 +66,41 @@ export function setDemoSession(account: DemoAccount) {
 export function clearDemoSession() {
   document.cookie = `${ROLE_COOKIE}=; path=/; max-age=0`;
   document.cookie = `${NAME_COOKIE}=; path=/; max-age=0`;
+  clearQrSession();
+}
+
+/* ------------------------------ QR ordering on a guest's phone ------------------------------ */
+
+/** The code of the QR sticker this phone scanned. Not a secret (it is printed on the table): it lets
+ *  an expired phone session go straight back to /q/<code> instead of the staff login page. */
+export const QR_COOKIE = "rp_qr";
+/** Mock mode only: which table the phone opened ("id|name|floor id|floor name"). */
+export const QR_TABLE_COOKIE = "rp_qr_table";
+export const QR_SESSION_SECONDS = 60 * 60 * 3;
+
+export function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const hit = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
+  return hit ? decodeURIComponent(hit.slice(name.length + 1)) : null;
+}
+
+export function setQrSession(token: string, mockTable?: { id: string; name: string; floor_id: string; floor_name: string }) {
+  const tail = `path=/; max-age=${QR_SESSION_SECONDS}; samesite=lax`;
+  document.cookie = `${QR_COOKIE}=${encodeURIComponent(token)}; ${tail}`;
+  if (mockTable) {
+    const packed = [mockTable.id, mockTable.name, mockTable.floor_id, mockTable.floor_name].join("|");
+    document.cookie = `${QR_TABLE_COOKIE}=${encodeURIComponent(packed)}; ${tail}`;
+    document.cookie = `${ROLE_COOKIE}=TABLE_CUSTOMER; ${tail}`;
+  }
+}
+
+export function clearQrSession() {
+  document.cookie = `${QR_COOKIE}=; path=/; max-age=0`;
+  document.cookie = `${QR_TABLE_COOKIE}=; path=/; max-age=0`;
+}
+
+/** Where a QR guest goes when the phone session has ended: back through the sticker's link. */
+export function qrRestartPath(): string | null {
+  const token = readCookie(QR_COOKIE);
+  return token ? `/q/${encodeURIComponent(token)}` : null;
 }

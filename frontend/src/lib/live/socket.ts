@@ -26,7 +26,9 @@ async function refreshSession(): Promise<boolean> {
   try {
     const res = await fetch("/api/backend/auth/refresh", { method: "POST", credentials: "same-origin" });
     if (res.ok) return true;
-    window.location.assign("/login?reason=session_expired"); // eslint-disable-line @next/next/no-location-assign-relative-destination
+    // A guest phone (QR) goes back through the table's sticker; staff go to the login page.
+    const qr = document.cookie.split("; ").find((c) => c.startsWith("rp_qr="))?.slice("rp_qr=".length);
+    window.location.assign(qr ? `/q/${qr}?again=1` : "/login?reason=session_expired");
     return false;
   } catch {
     return false;

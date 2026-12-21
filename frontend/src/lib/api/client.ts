@@ -75,7 +75,10 @@ export async function backendFetch<T>(path: string, init: RequestInit = {}, retr
     cache: "no-store",
   });
 
-  if (response.status === 401 && retry && !cleanPath.startsWith("auth/")) {
+  // A guest phone (QR) has no refresh token: its session ended, so go back through the table's sticker.
+  if (response.status === 401 && typeof document !== "undefined" && document.cookie.includes("rp_qr=")) {
+    goToLogin();
+  } else if (response.status === 401 && retry && !cleanPath.startsWith("auth/")) {
     if (await refreshSession()) return backendFetch<T>(path, init, false);
     goToLogin();
   }
@@ -106,6 +109,13 @@ export function rows<T>(data: T[] | { results: T[] }): T[] {
 
 function goToLogin(reason?: string) {
   if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
+  // A guest who scanned a table's QR code goes back through the sticker, never to the staff login.
+  const qr = document.cookie.split("; ").find((c) => c.startsWith("rp_qr="))?.slice("rp_qr=".length);
+  if (qr && !window.location.pathname.startsWith("/q/")) {
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = `/q/${qr}?again=1`;
+    return;
+  }
   const next = encodeURIComponent(window.location.pathname);
   // A full page load on purpose: it drops every cached screen and socket from the old session.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination

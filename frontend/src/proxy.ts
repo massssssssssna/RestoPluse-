@@ -106,7 +106,17 @@ export async function proxy(request: NextRequest) {
     role = request.cookies.get(ROLE_COOKIE)?.value as UserRole | undefined;
   }
 
-  if (!role || !(role in ROLE_HOME)) return toLogin(request, pathname);
+  if (!role || !(role in ROLE_HOME)) {
+    // A guest phone whose QR session ended goes back through the table's sticker link.
+    const qr = request.cookies.get("rp_qr")?.value;
+    if (qr && portal === "/table") {
+      const url = request.nextUrl.clone();
+      url.pathname = `/q/${qr}`;
+      url.search = "?again=1";
+      return NextResponse.redirect(url);
+    }
+    return toLogin(request, pathname);
+  }
 
   let response: NextResponse;
   if (PORTAL_ROLES[portal] !== role) {
