@@ -24,7 +24,7 @@ import { QUADRANT_META } from "@/lib/mock/analytics";
 import { cn } from "@/lib/cn";
 
 const GRID = "#EDEAE3";
-const AXIS = { fontSize: 11, fill: "#76746E", fontFamily: "JetBrains Mono Variable, monospace" };
+const AXIS = { fontSize: 11, fill: "#66645E", fontFamily: "JetBrains Mono Variable, monospace" };
 const k = (n: number) =>
   Math.abs(n) >= 1_000_000
     ? `${(n / 1_000_000).toFixed(1)}M`
@@ -40,7 +40,7 @@ type TipRow = { label: string; value: string; color?: string; dashed?: boolean }
 function TipCard({ title, rows }: { title: string; rows: TipRow[] }) {
   return (
     <div className="min-w-[180px] rounded-md bg-ink px-3 py-2.5 text-white shadow-[0_12px_30px_-12px_rgba(0,0,0,0.5)]">
-      <p className="tabular-nums-mono text-[10.5px] uppercase tracking-[0.12em] text-white/50">{title}</p>
+      <p className="text-[12px] text-white/65">{title}</p>
       <div className="mt-1.5 space-y-1">
         {rows.map((r) => (
           <div key={r.label} className="flex items-center justify-between gap-4 text-[12px]">
@@ -60,7 +60,7 @@ function TipCard({ title, rows }: { title: string; rows: TipRow[] }) {
 export function RevenueChart({ data, height = 280 }: { data: DailyPoint[]; height?: number }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+      <ComposedChart data={data} margin={{ top: 8, right: 22, left: -8, bottom: 0 }}>
         <defs>
           <linearGradient id="netFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#161618" stopOpacity={0.12} />
@@ -131,14 +131,14 @@ export function MenuMatrixChart({
             const meta = QUADRANT_META[p.quadrant];
             return (
               <div className="max-w-[240px] rounded-md bg-ink px-3 py-2.5 text-white">
-                <p className="tabular-nums-mono text-[10.5px] uppercase tracking-[0.12em]" style={{ color: meta.color === "#76746E" ? "#C9C3B8" : "#D9B6A3" }}>
+                <p className="text-[12px]" style={{ color: meta.color === "#76746E" ? "#C9C3B8" : "#D9B6A3" }}>
                   {meta.short} · {meta.label}
                 </p>
                 <p className="mt-1 text-[13px] font-semibold">{p.name}</p>
                 <p className="tabular-nums-mono mt-0.5 text-[12px] text-white/70">
                   PKR {p.selling_price_pkr.toLocaleString("en-PK")} · {p.units_sold} sold
                 </p>
-                <p className="mt-1.5 text-[11.5px] leading-snug text-white/60">{p.action_hint}</p>
+                <p className="mt-1.5 text-[12px] leading-snug text-white/60">{p.action_hint}</p>
               </div>
             );
           }}
@@ -182,7 +182,7 @@ export function RankedBars({
         <li key={r.label} className="grid grid-cols-[minmax(0,140px)_1fr_auto] items-center gap-3 sm:grid-cols-[minmax(0,170px)_1fr_auto]">
           <span className="truncate text-[12.5px] text-ink" title={r.label}>
             {r.label}
-            {r.sub && <span className="block truncate text-[11px] text-ink-muted">{r.sub}</span>}
+            {r.sub && <span className="block truncate text-[12px] text-ink-muted">{r.sub}</span>}
           </span>
           <span className="hatch relative h-5 overflow-hidden rounded-[3px] bg-surface-subtle">
             <span
@@ -303,7 +303,7 @@ export function ForecastChart({
   const fmt = format ?? ((v: number) => `${v} ${unit}`);
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={data} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
+      <ComposedChart data={data} margin={{ top: 8, right: 22, left: -14, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="3 4" />
         <XAxis dataKey="day" tick={AXIS} tickLine={false} axisLine={false} interval={3} />
         <YAxis tick={AXIS} tickLine={false} axisLine={false} width={format ? 48 : 40} tickFormatter={format ? (v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)) : undefined} />
@@ -384,7 +384,7 @@ export function ProfitChart({
   const many = data.length > 40;
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={data} margin={{ top: 8, right: 8, left: -6, bottom: 0 }} barGap={2} barCategoryGap={many ? "12%" : "24%"}>
+      <ComposedChart data={data} margin={{ top: 8, right: 22, left: -6, bottom: 0 }} barGap={2} barCategoryGap={many ? "12%" : "24%"}>
         <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="3 4" />
         <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={18} />
         <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={k} width={48} />
@@ -427,7 +427,7 @@ export function RangeForecastChart({
   const first = data.find((d) => d.actual === null)?.label;
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={data} margin={{ top: 8, right: 8, left: -6, bottom: 0 }}>
+      <ComposedChart data={data} margin={{ top: 8, right: 22, left: -6, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="3 4" />
         <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={22} />
         <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={k} width={48} />

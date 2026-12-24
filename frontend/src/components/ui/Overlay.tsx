@@ -43,13 +43,13 @@ export function Drawer({
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 animate-fade bg-ink/30 backdrop-blur-[3px]" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade bg-ink/30 " onClick={onClose} />
       <aside
         role="dialog"
         aria-modal="true"
         style={{ ["--w" as string]: `${width}px` }}
         className={cn(
-          "glass absolute flex flex-col shadow-[-24px_0_60px_-30px_rgba(22,22,24,0.4)]",
+          "panel absolute flex flex-col shadow-[-24px_0_60px_-30px_rgba(22,22,24,0.4)]",
           sheetOnMobile
             ? "inset-x-0 bottom-0 max-h-[92dvh] animate-[sheet-up_0.32s_cubic-bezier(0.2,0.8,0.2,1)] rounded-t-2xl md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[var(--w)] md:animate-[slide-in_0.28s_cubic-bezier(0.2,0.8,0.2,1)] md:rounded-none md:rounded-l-2xl"
             : "inset-y-0 right-0 w-full max-w-[var(--w)] sm:rounded-l-2xl animate-[slide-in_0.28s_cubic-bezier(0.2,0.8,0.2,1)]"
@@ -102,12 +102,12 @@ export function Modal({
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div className="absolute inset-0 animate-fade bg-ink/40 backdrop-blur-[3px]" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade bg-ink/40 " onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         style={{ maxWidth: width }}
-        className="glass relative flex max-h-[92dvh] w-full animate-rise flex-col overflow-hidden rounded-t-2xl shadow-[0_30px_80px_-30px_rgba(22,22,24,0.5)] sm:rounded-2xl"
+        className="panel relative flex max-h-[92dvh] w-full animate-rise flex-col overflow-hidden rounded-t-2xl shadow-[0_30px_80px_-30px_rgba(22,22,24,0.5)] sm:rounded-2xl"
       >
         {tone === "danger" && <div className="h-1 bg-status-red" />}
         <header className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">

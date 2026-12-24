@@ -73,7 +73,7 @@ export function SearchBox({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-36 min-w-0 bg-transparent text-[13px] outline-none placeholder:text-ink-muted/80"
+        className="w-36 min-w-0 bg-transparent text-[13px] outline-none placeholder:text-ink-muted"
       />
       {value && (
         <button onClick={() => onChange("")} aria-label="Clear search" className="rounded-full p-0.5 text-ink-muted hover:text-ink">

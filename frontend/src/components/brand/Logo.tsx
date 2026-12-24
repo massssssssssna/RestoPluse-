@@ -71,7 +71,7 @@ export function Logo({
           {subtitle && (
             <span
               className={cn(
-                "mt-1 text-[10.5px] font-medium tracking-wide",
+                "mt-1 text-[12px] font-medium tracking-wide",
                 tone === "ink" ? "text-ink-muted" : "text-white/50"
               )}
             >

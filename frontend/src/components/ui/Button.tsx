@@ -1,18 +1,20 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "ink" | "secondary" | "ghost" | "danger" | "success";
+type Variant = "primary" | "ink" | "secondary" | "ghost" | "danger" | "success" | "onDark";
 type Size = "sm" | "md" | "lg" | "xl";
 
 const variants: Record<Variant, string> = {
   primary:
-    "gloss sheen bg-accent text-white hover:bg-accent-hover border border-accent-hover/40",
-  ink: "gloss sheen bg-ink text-white hover:bg-[#2a2a2d] border border-ink",
+    " bg-accent text-white hover:bg-accent-hover border border-accent-hover/40",
+  ink: " bg-ink text-white hover:bg-[#2a2a2d] border border-ink",
   secondary:
-    "glass sheen text-ink hover:border-hairline-strong",
+    "panel text-ink hover:border-hairline-strong",
+  /* For dark bars (cashier header): "panel" is white and would hide white text. */
+  onDark: "border border-white/20 bg-white/[0.06] text-white hover:bg-white/[0.12]",
   ghost: "text-ink-secondary hover:text-ink hover:bg-surface-subtle border border-transparent",
-  danger: "glass text-status-red border-[#E4C4BE] hover:border-status-red/50",
-  success: "gloss sheen bg-status-green text-white border border-[#355B41] hover:bg-[#355B41]",
+  danger: "panel text-status-red border-[#E4C4BE] hover:border-status-red/50",
+  success: " bg-status-green text-white border border-[#355B41] hover:bg-[#355B41]",
 };
 
 const sizes: Record<Size, string> = {

@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("glass rounded-xl", className)}
+      className={cn("panel rounded-xl", className)}
       {...props}
     />
   );
@@ -28,9 +28,9 @@ export function CardHeader({
       <div className="flex min-w-0 items-start gap-2.5">
         {icon && <span className="mt-0.5 text-ink-muted">{icon}</span>}
         <div className="min-w-0">
-          <h3 className="font-display text-[14.5px] font-semibold tracking-[-0.01em] text-ink">
+          <h2 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-ink">
             {title}
-          </h3>
+          </h2>
           {subtitle && <p className="mt-0.5 text-[12.5px] text-ink-muted">{subtitle}</p>}
         </div>
       </div>
@@ -43,7 +43,7 @@ export function SectionLabel({ children, className }: { children: ReactNode; cla
   return (
     <p
       className={cn(
-        "tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted",
+        "text-[12px] font-medium text-ink-muted",
         className
       )}
     >

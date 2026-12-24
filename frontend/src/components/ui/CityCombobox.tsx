@@ -64,10 +64,10 @@ export function CityCombobox({ value, onChange, className }: { value: string; on
           else if (e.key === "Enter" && open && matches[active]) { e.preventDefault(); pick(matches[active]); }
           else if (e.key === "Escape") setOpen(false);
         }}
-        className="h-10 w-full rounded-md border border-hairline bg-surface pr-3 pl-8 text-sm text-ink placeholder:text-ink-muted/70 transition-colors focus:border-ink focus:ring-2 focus:ring-ink/10 focus:outline-none"
+        className="h-10 w-full rounded-md border border-hairline bg-surface pr-3 pl-8 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:ring-2 focus:ring-ink/10 focus:outline-none"
       />
       {other && !open && (
-        <p className="mt-1 text-[11.5px] text-ink-muted">
+        <p className="mt-1 text-[12px] text-ink-muted">
           Typing a city that isn&apos;t listed.{" "}
           <button type="button" onClick={() => { setOther(false); setOpen(true); }} className="underline underline-offset-2">Back to the list</button>
         </p>
@@ -78,7 +78,7 @@ export function CityCombobox({ value, onChange, className }: { value: string; on
           role="listbox"
           className="absolute inset-x-0 top-[calc(100%+4px)] z-50 max-h-60 overflow-y-auto rounded-md border border-hairline bg-surface py-1 shadow-[0_8px_24px_-12px_rgba(22,22,24,0.25)]"
         >
-          <li className="sticky top-0 -mt-1 border-b border-hairline bg-surface px-3 py-1.5 text-[11px] text-ink-muted">
+          <li className="sticky top-0 -mt-1 border-b border-hairline bg-surface px-3 py-1.5 text-[12px] text-ink-muted">
             {value.trim() ? `${matches.length} of ${new Set(PK_CITIES).size} cities` : `All ${new Set(PK_CITIES).size} cities of Pakistan`}
           </li>
           {matches.map((c, i) => (

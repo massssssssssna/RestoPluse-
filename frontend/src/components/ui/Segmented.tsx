@@ -54,7 +54,7 @@ export function Segmented<T extends string>({
             {o.count !== undefined && (
               <span
                 className={cn(
-                  "tabular-nums-mono rounded-[4px] px-1 text-[10.5px]",
+                  "tabular-nums-mono rounded-[4px] px-1 text-[12px]",
                   active ? "bg-accent-soft text-accent" : "bg-hairline/60 text-ink-muted"
                 )}
               >

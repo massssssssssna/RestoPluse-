@@ -10,7 +10,7 @@
 
   --rp-ink: #161618;
   --rp-ink-secondary: #4B4A46;
-  --rp-ink-muted: #76746E;
+  --rp-ink-muted: #66645E;
 
   --rp-accent: #9A4A2C;
   --rp-accent-hover: #7C3A22;
@@ -32,6 +32,12 @@
   --rp-blue: #4E6278;
   --rp-blue-soft: #EDF0F3;
   --rp-blue-border: #C8D1DB;
+
+  /* Kitchen ticket paper (KDS rail, landing page, login) */
+  --rp-paper: #F3EEE4;
+  --rp-paper-ink: #1C1A17;
+  --rp-paper-muted: #6A6358;
+  --rp-paper-rule: #CFC5B3;
 
   /* EXCLUSIVE to /kitchen Wall-LCD Dark KDS */
   --rp-kds-bg: #141311;
@@ -59,19 +65,21 @@
   --color-status-red: var(--rp-red);
   --color-status-blue: var(--rp-blue);
 
+  --color-paper: var(--rp-paper);
+  --color-paper-ink: var(--rp-paper-ink);
+  --color-paper-muted: var(--rp-paper-muted);
+  --color-paper-rule: var(--rp-paper-rule);
+
   --color-kds-bg: var(--rp-kds-bg);
   --color-kds-card: var(--rp-kds-card);
   --color-kds-border: var(--rp-kds-border);
 
-  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
-  --font-sans: "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-display: "Archivo Variable", system-ui, sans-serif;
+  --font-sans: "Archivo Variable", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
-  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
 
   --animate-rise: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-fade: fade 0.5s ease-out both;
-  --animate-ticker: ticker 38s linear infinite;
-  --animate-pulse-dot: pulse-dot 1.8s ease-in-out infinite;
 
   @keyframes rise {
     from { opacity: 0; transform: translateY(14px); }
@@ -81,31 +89,26 @@
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  @keyframes ticker {
-    from { transform: translateX(0); }
-    to { transform: translateX(-50%); }
-  }
-  @keyframes pulse-dot {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.35; transform: scale(0.8); }
-  }
 }
 
 html,
 body {
   background-color: var(--rp-canvas);
   color: var(--rp-ink);
-  font-family: "Inter Variable", system-ui, -apple-system, sans-serif;
+  font-family: "Archivo Variable", system-ui, -apple-system, sans-serif;
 }
 
 .font-display {
-  font-family: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+  font-family: "Archivo Variable", system-ui, sans-serif;
 }
 
-.font-serif-display {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+/* Headlines: the same Archivo, set narrow and heavy like the header line on a printed docket. */
+.font-poster {
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-stretch: 76%;
+  font-weight: 760;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 /* Hatched fill used on bars and empty cells (inspired by print ledgers) */
@@ -124,97 +127,31 @@ body {
   );
 }
 
-/* Paper grain for the landing page */
-.grain::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-
-/* ============ Liquid-glass surfaces ============
-   In the components layer on purpose: Tailwind utilities (position, border, background, shadow)
-   must be able to override them. No backdrop blur here: these sit on dozens of cards at once. */
+/* ============ Surfaces ============
+   Flat on purpose: one border, no gradients, no shine. In the components layer so Tailwind
+   utilities (position, border, background, shadow) can override them. */
 @layer components {
-  /* Card on a light page: pale glass tint, lit top edge, soft copper drop. */
-  .glass {
-    background: linear-gradient(150deg, #FFFFFF 0%, #FFFDFA 45%, #FAF6F0 100%);
+  .panel {
+    background: var(--rp-surface);
     border: 1px solid var(--rp-border);
-    box-shadow:
-      inset 0 1px 0 #FFFFFF,
-      0 1px 2px rgba(22, 22, 24, 0.04),
-      0 12px 28px -18px rgba(94, 47, 30, 0.28);
   }
 
-  /* Card on a dark section (landing, login). Pair it with a bg-* colour when text needs a solid base. */
-  .glass-dark {
-    background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.11) 0%, rgba(234, 122, 59, 0.06) 45%, rgba(14, 15, 17, 0.25) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      0 18px 44px -18px rgba(0, 0, 0, 0.6);
-  }
-
-  /* Light sheen for solid buttons and ink cards. */
-  .gloss {
-    background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 45%, rgba(255, 255, 255, 0) 70%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      0 8px 20px -12px rgba(22, 22, 24, 0.45);
-  }
-
-  /* Inputs stay white with a visible edge so they read as fields. */
-  .glass-input {
-    background: #FFFFFF;
+  /* Inputs are white with a stronger edge so they read as fields. */
+  .field {
+    background: var(--rp-surface);
     border: 1px solid var(--rp-border-strong);
-    box-shadow: inset 0 1px 2px rgba(94, 47, 30, 0.06);
   }
 
-  /* Light sweep on hover */
-  .sheen {
-    position: relative;
-    overflow: hidden;
+  /* Printed kitchen ticket: same paper as the /kitchen rail, torn along the top. */
+  .ticket-paper {
+    background: var(--rp-paper);
+    color: var(--rp-paper-ink);
   }
-  .sheen::after {
-    content: "";
-    position: absolute;
-    inset: -40%;
-    background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.35) 50%, transparent 58%);
-    transform: translateX(-160%);
-    pointer-events: none;
+  .ticket-edge {
+    height: 8px;
+    margin-bottom: -0.5px;
+    background: radial-gradient(circle at 5px 0, transparent 3.5px, var(--rp-paper) 4px) 0 0 / 10px 8px;
   }
-  .sheen:hover::after {
-    animation: sheen-sweep 0.9s ease;
-  }
-}
-
-@keyframes sheen-sweep {
-  to { transform: translateX(160%); }
-}
-
-/* Glass bubbles: the wrapper drifts, the drawing inside wobbles */
-@keyframes bubble-float {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  33% { transform: translate3d(8px, -18px, 0); }
-  66% { transform: translate3d(-6px, 10px, 0); }
-}
-@keyframes bubble-wobble {
-  0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.04, 0.96); }
-}
-
-/* Tilted order ticket */
-@keyframes ticket-float {
-  0%, 100% { transform: rotateX(8deg) rotateY(-17deg) translateY(0); }
-  50% { transform: rotateX(5deg) rotateY(-11deg) translateY(-10px); }
-}
-
-/* Travelling vector dashes */
-@keyframes dash-flow {
-  to { stroke-dashoffset: -320; }
 }
 
 .scrollbar-thin {
@@ -226,6 +163,17 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* One focus ring everywhere; components may set their own. */
+@layer base {
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--rp-accent);
+    outline-offset: 2px;
+  }
+  :where(input, textarea, select) { caret-color: var(--rp-accent); }
+  :where(p) { text-wrap: pretty; }
+  ::placeholder { color: var(--rp-ink-muted); opacity: 1; }
 }
 
 ::selection {
@@ -271,14 +219,9 @@ body {
 }
 
 .select-chevron {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2376746E' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2366645E' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>");
   background-position: right 10px center;
   background-repeat: no-repeat;
-}
-
-@keyframes sway {
-  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1); }
-  50% { transform: translate3d(-18px, 10px, 0) scaleY(1.04); }
 }
 
 @keyframes wave {

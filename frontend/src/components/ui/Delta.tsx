@@ -17,7 +17,7 @@ export function Delta({
   return (
     <span
       className={cn(
-        "tabular-nums-mono inline-flex items-center gap-0.5 rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold",
+        "tabular-nums-mono inline-flex items-center gap-0.5 rounded-[4px] px-1.5 py-0.5 text-[12px] font-semibold",
         good ? "bg-[#EDF1EB] text-status-green" : "bg-[#F7ECE9] text-status-red",
         className
       )}

@@ -13,7 +13,7 @@ export function Th({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
   return (
     <th
       className={cn(
-        "tabular-nums-mono h-9 border-b border-hairline bg-surface-subtle/70 px-4 text-[10.5px] font-semibold uppercase tracking-[0.1em] whitespace-nowrap text-ink-muted first:pl-5 last:pr-5",
+        "h-9 border-b border-hairline bg-surface-subtle/70 px-4 text-[12px] font-medium whitespace-nowrap text-ink-muted first:pl-5 last:pr-5",
         className
       )}
       {...props}

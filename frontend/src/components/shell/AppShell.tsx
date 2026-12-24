@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LogOut, Menu, Mic, Search, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
-import { CopperGlow } from "@/components/decor/Decor";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { CommandPalette, type Command } from "./CommandPalette";
 import { cn } from "@/lib/cn";
@@ -75,7 +74,7 @@ export function AppShell<K extends string>({
         {groups.map((g) => (
           <div key={g} className="mt-3 first:mt-1">
             {g && (
-              <p className="tabular-nums-mono px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/80">
+              <p className="px-2.5 pb-1.5 text-[12px] font-medium text-ink-muted">
                 {g}
               </p>
             )}
@@ -95,7 +94,6 @@ export function AppShell<K extends string>({
                       on ? "bg-surface font-medium text-ink shadow-[0_0_0_1px_#E2DED6]" : "text-ink-secondary hover:bg-surface/70 hover:text-ink"
                     )}
                   >
-                    {on && <span className="absolute top-2 bottom-2 -left-3 w-[3px] rounded-r bg-accent" />}
                     <n.icon size={16} strokeWidth={1.75} className={on ? "text-accent" : "text-ink-muted group-hover:text-ink"} />
                     <span className="flex-1 truncate">{n.label}</span>
                     {n.badge}
@@ -107,12 +105,12 @@ export function AppShell<K extends string>({
       </nav>
       {railFooter && <div className="border-t border-hairline px-4 py-3.5">{railFooter}</div>}
       <div className="flex items-center gap-2.5 border-t border-hairline px-4 py-3">
-        <span className="flex size-8 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">
+        <span className="flex size-8 items-center justify-center rounded-full bg-ink text-[12px] font-semibold text-white">
           {user.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-ink">{user.name}</span>
-          <span className="block truncate text-[11.5px] text-ink-muted">{user.role}</span>
+          <span className="block truncate text-[12px] text-ink-muted">{user.role}</span>
         </span>
         <button
           onClick={() => void signOutEverywhere()}
@@ -147,9 +145,7 @@ export function AppShell<K extends string>({
       )}
 
       <div className="relative flex min-w-0 flex-1 flex-col">
-        {/* soft light only: nothing moves behind figures people have to read */}
-        <CopperGlow className="opacity-60" />
-        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/85 shadow-[inset_0_1px_0_#fff] backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas ">
           <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
             <button
               onClick={() => setOpen(true)}
@@ -164,12 +160,12 @@ export function AppShell<K extends string>({
             </div>
             <button
               onClick={() => setPalette(true)}
-              className="hidden h-9 w-64 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-hairline bg-surface pr-1.5 pl-3.5 text-left text-[13px] text-ink-muted transition-colors hover:border-hairline-strong hover:text-ink-secondary xl:flex"
+              className="hidden h-9 w-64 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-hairline bg-surface pr-1.5 pl-3 text-left text-[13px] text-ink-muted transition-colors hover:border-hairline-strong hover:text-ink-secondary xl:flex"
               aria-label="Search (Ctrl+K)"
             >
               <Search size={14} strokeWidth={1.75} aria-hidden className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">Search orders, dishes</span>
-              <kbd className="tabular-nums-mono shrink-0 rounded-full border border-hairline bg-surface-subtle px-2 py-0.5 text-[10px] text-ink-muted">Ctrl K</kbd>
+              <kbd className="tabular-nums-mono shrink-0 rounded border border-hairline bg-surface-subtle px-2 py-0.5 text-[12px] text-ink-muted">Ctrl K</kbd>
             </button>
             <button onClick={() => setPalette(true)} className="rounded-md p-1.5 text-ink-secondary hover:bg-surface xl:hidden" aria-label="Search">
               <Search size={18} strokeWidth={1.75} />

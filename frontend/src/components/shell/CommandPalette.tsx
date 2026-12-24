@@ -82,7 +82,7 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
             aria-controls="cmdk-list"
             aria-activedescendant={results[cursor] ? `cmdk-${results[cursor].id}` : undefined}
           />
-          <kbd className="tabular-nums-mono rounded border border-hairline px-1.5 text-[10.5px] text-ink-muted">Esc</kbd>
+          <kbd className="tabular-nums-mono rounded border border-hairline px-1.5 text-[12px] text-ink-muted">Esc</kbd>
         </div>
         <ul id="cmdk-list" role="listbox" className="scrollbar-thin max-h-[52vh] overflow-y-auto p-1.5">
           {results.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-ink-muted">Nothing matches &ldquo;{q}&rdquo;.</li>}
@@ -90,7 +90,7 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
             const header = i === 0 || results[i - 1].group !== c.group ? c.group : null;
             return (
               <li key={c.id} role="presentation">
-                {header && <p className="tabular-nums-mono px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">{header}</p>}
+                {header && <p className="px-3 pt-2.5 pb-1 text-[12px] font-medium text-ink-muted">{header}</p>}
                 <button
                   id={`cmdk-${c.id}`}
                   role="option"
