@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
 import {
   ArrowRight,
   ChefHat,
@@ -17,7 +16,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
-import { CopperGlow, GlassBubbles, OrderTicket3D } from "@/components/decor/Decor";
+import { OrderDocket } from "@/components/landing/OrderDocket";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { cn } from "@/lib/cn";
@@ -42,13 +41,6 @@ const ICONS: Record<UserRole, typeof Tablet> = {
   KDS: ChefHat,
   TABLE_CUSTOMER: Tablet,
 };
-
-const LOGIN_BUBBLES = [
-  { size: 64, x: "84%", y: "12%", drift: 16 },
-  { size: 26, x: "76%", y: "24%", drift: 12 },
-  { size: 38, x: "9%", y: "36%", drift: 15 },
-  { size: 18, x: "88%", y: "58%", drift: 11 },
-];
 
 export function LoginForm() {
   const [email, setEmail] = useState("");
@@ -110,64 +102,26 @@ export function LoginForm() {
   return (
     <div className="grid min-h-[100svh] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       {/* Left: brand panel */}
-      <aside className="grain relative hidden overflow-hidden bg-[#0E0F11] text-white lg:flex lg:flex-col lg:justify-between">
-        <CopperGlow tone="ink" />
-        <svg className="absolute inset-0 h-full w-full opacity-70" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden>
-          <defs>
-            <linearGradient id="lg" x1="0" x2="1">
-              <stop offset="0" stopColor="#9A4A2C" stopOpacity="0" />
-              <stop offset="0.5" stopColor="#D9B6A3" />
-              <stop offset="1" stopColor="#9A4A2C" stopOpacity="0" />
-            </linearGradient>
-            <radialGradient id="lgl" cx="0.55" cy="0.6" r="0.5">
-              <stop offset="0" stopColor="#9A4A2C" stopOpacity="0.35" />
-              <stop offset="1" stopColor="#0E0F11" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width="600" height="800" fill="url(#lgl)" />
-          {Array.from({ length: 22 }, (_, i) => {
-            const s = (i / 21 - 0.5) * 2;
-            return (
-              <motion.path
-                key={i}
-                d={`M -40 ${480 + s * 360} C 180 ${480 + s * 120}, 260 ${490 + s * 12}, 330 ${490 + s * 12} S 520 ${470 + s * 220}, 660 ${440 + s * 380}`}
-                stroke="url(#lg)"
-                strokeWidth={0.5 + (1 - Math.abs(s)) * 0.8}
-                fill="none"
-                initial={{ pathLength: 0, opacity: 0 }}
-                animate={{ pathLength: 1, opacity: 0.15 + (1 - Math.abs(s)) * 0.5 }}
-                transition={{ duration: 2, delay: 0.2 + Math.abs(s) * 0.7 }}
-              />
-            );
-          })}
-        </svg>
-        <GlassBubbles tone="dark" spots={LOGIN_BUBBLES} />
-        <div className="relative z-10 p-10">
+      <aside className="relative hidden overflow-hidden bg-kds-bg text-paper lg:flex lg:flex-col lg:justify-between">
+        <div className="p-10">
           <Link href="/" aria-label="RestoPulse+ home" className="inline-flex">
             <Logo tone="light" size={32} />
           </Link>
         </div>
         {/* In the page flow, not floating: it can never sit under the logo or the headline. */}
-        <div className="relative z-10 flex flex-1 items-center justify-center [@media(max-height:760px)]:hidden">
-          <OrderTicket3D />
+        <div className="flex flex-1 items-center justify-center [@media(max-height:760px)]:hidden">
+          <OrderDocket className="-rotate-2" />
         </div>
-        <div className="relative z-10 p-10">
-          <p className="font-serif-display text-[52px] leading-[0.98]">
+        <div className="p-10">
+          <p className="font-poster text-[clamp(2.75rem,4.4vw,4rem)] leading-[0.95]">
             One login.
             <br />
-            <span className="italic text-[#D9B6A3]">Your station only.</span>
+            Your station only.
           </p>
-          <p className="mt-5 max-w-sm text-[14px] leading-relaxed text-white/55">
+          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/75">
             Each account is locked to one portal. A waiter can&apos;t open the cashier, the kitchen never
             sees a price, and an expired restaurant is switched off for everyone at once.
           </p>
-          <div className="mt-10 flex items-center gap-6 text-[11px] uppercase tracking-[0.18em] text-white/35">
-            <span>HttpOnly session</span>
-            <span className="h-px w-6 bg-white/20" />
-            <span>Tenant isolated</span>
-            <span className="h-px w-6 bg-white/20" />
-            <span>PKT · UTC+5</span>
-          </div>
         </div>
       </aside>
 
@@ -179,10 +133,7 @@ export function LoginForm() {
           </Link>
         </div>
         <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col justify-center px-6 py-10">
-          <p className="tabular-nums-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">
-            Unified portal access
-          </p>
-          <h1 className="mt-2 font-display text-[28px] font-bold tracking-[-0.02em] text-ink">
+          <h1 className="font-display text-[28px] font-bold tracking-[-0.02em] text-ink">
             Sign in to your station
           </h1>
           <p className="mt-1.5 text-sm text-ink-secondary">
@@ -228,45 +179,29 @@ export function LoginForm() {
           </form>
 
           <div className="mt-10">
-            <div className="flex items-center gap-3">
-              <span className="h-px flex-1 bg-hairline" />
-              <span className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-                Demo stations · password demo1234
-              </span>
-              <span className="h-px flex-1 bg-hairline" />
-            </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {DEMO_ACCOUNTS.map((a, i) => {
+            <h2 className="text-[15px] font-semibold text-ink">Try a demo station</h2>
+            <p className="mt-0.5 text-[13.5px] text-ink-muted">One tap signs you in. Every demo password is <span className="tabular-nums-mono">demo1234</span></p>
+            <ul className="mt-3 divide-y divide-hairline border-y border-hairline">
+              {DEMO_ACCOUNTS.map((a) => {
                 const Icon = ICONS[a.role];
                 return (
-                  <motion.button
-                    key={a.role}
-                    type="button"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.05 * i }}
-                    onClick={() => enter(a)}
-                    disabled={!!busy}
-                    className={cn(
-                      "glass sheen group flex items-start gap-3 rounded-xl p-3 text-left transition-shadow hover:shadow-[0_18px_40px_-16px_rgba(94,47,30,0.35)]",
-                      busy === a.role && "border-accent"
-                    )}
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-hairline bg-canvas text-ink-secondary transition-colors group-hover:text-accent">
-                      <Icon size={17} strokeWidth={1.6} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-[13.5px] font-semibold text-ink">{ROLE_LABEL[a.role]}</span>
-                        <ArrowRight size={14} className="text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" />
-                      </span>
-                      <span className="block truncate text-[12px] text-ink-muted">{a.name} · {a.device}</span>
-                    </span>
-                  </motion.button>
+                  <li key={a.role}>
+                    <button
+                      type="button"
+                      onClick={() => enter(a)}
+                      disabled={!!busy}
+                      className={cn("group flex min-h-12 w-full items-center gap-3 px-1 py-2 text-left transition-colors hover:bg-surface", busy === a.role && "bg-surface")}
+                    >
+                      <Icon size={18} strokeWidth={1.75} className="shrink-0 text-ink-muted transition-colors group-hover:text-accent" />
+                      <span className="text-[14.5px] font-semibold text-ink">{ROLE_LABEL[a.role]}</span>
+                      <span className="ml-auto truncate text-[13px] text-ink-muted">{a.device}</span>
+                      <ArrowRight size={15} className="shrink-0 text-ink-muted transition-colors group-hover:text-accent" />
+                    </button>
+                  </li>
                 );
               })}
-            </div>
-            <p className="mt-4 text-center text-[12px] text-ink-muted">
+            </ul>
+            <p className="mt-4 text-[13.5px] text-ink-muted">
               Guests don&apos;t sign in.{" "}
               <Link href="/review?preview=1" className="font-medium text-ink underline decoration-hairline-strong underline-offset-4 hover:decoration-ink">
                 Preview the QR review page

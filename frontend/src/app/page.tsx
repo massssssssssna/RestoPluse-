@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Hero } from "@/components/landing/Hero";
-import { Footer, Journey, LedgerDemo, MatrixTeaser, Numbers, Stations } from "@/components/landing/Sections";
+import { Footer, Journey, LedgerDemo, MatrixTeaser, Stations } from "@/components/landing/Sections";
 
 export const metadata: Metadata = {
   title: "RestoPulse+ · Restaurant operations, from table to ledger",
@@ -14,7 +14,6 @@ export default function HomePage() {
       <Journey />
       <MatrixTeaser />
       <LedgerDemo />
-      <Numbers />
       <Footer />
     </main>
   );
