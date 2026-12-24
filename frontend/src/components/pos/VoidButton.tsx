@@ -28,12 +28,12 @@ export function VoidButton({ onVoid, label }: { onVoid: (reason: string) => void
             setOpen(false);
             onVoid(r);
           }}
-          className="h-7 rounded border border-[#E4C4BE] bg-surface px-2 text-[11.5px] text-status-red hover:bg-[#F7ECE9]"
+          className="h-7 rounded border border-[#E4C4BE] bg-surface px-2 text-[12px] text-status-red hover:bg-[#F7ECE9]"
         >
           {r}
         </button>
       ))}
-      <button onClick={() => setOpen(false)} className="h-7 px-2 text-[11.5px] text-ink-muted hover:text-ink">
+      <button onClick={() => setOpen(false)} className="h-7 px-2 text-[12px] text-ink-muted hover:text-ink">
         Keep
       </button>
     </span>

@@ -83,7 +83,7 @@ export function Earnings({ s, now, onOpen }: { s: DemoState; now: number; onOpen
                       <p className="truncate text-[13.5px] font-medium text-ink">{r.name}</p>
                       <Num className="text-[13.5px] font-semibold">{formatPKR(r.net)}</Num>
                     </div>
-                    <div className="mt-1 flex justify-between text-[11.5px] text-ink-muted">
+                    <div className="mt-1 flex justify-between text-[12px] text-ink-muted">
                       <span>{r.city}</span>
                       <span className="tabular-nums-mono">
                         Today {formatPKR(r.today)} · <span className={red(r.profit)}>profit {formatPKR(r.profit)}</span>
@@ -140,14 +140,14 @@ export function Earnings({ s, now, onOpen }: { s: DemoState; now: number; onOpen
                   <tr key={r.id} className="hover:bg-surface-subtle/60">
                     <Td className="whitespace-nowrap">
                       <button onClick={() => onOpen(r.id)} className="font-medium hover:underline">{r.name}</button>
-                      <span className="ml-2 text-[11.5px] text-ink-muted">{r.city}</span>
+                      <span className="ml-2 text-[12px] text-ink-muted">{r.city}</span>
                     </Td>
                     {months.map((m) => {
                       const v = r.monthly.find((x) => x.key === m.key);
                       return (
                         <Td key={m.key} className="text-right">
                           <Num>{v ? formatPKR(v.net) : "—"}</Num>
-                          {v && <Num className={cn("block text-[11px] text-ink-muted", red(v.profit))}>{formatPKR(v.profit)} profit</Num>}
+                          {v && <Num className={cn("block text-[12px] text-ink-muted", red(v.profit))}>{formatPKR(v.profit)} profit</Num>}
                         </Td>
                       );
                     })}
@@ -179,7 +179,7 @@ function Row({ r, top, onOpen }: { r: EarningsRow; top: number; onOpen: (id: str
       <Td>
         <button onClick={() => onOpen(r.id)} className="text-left">
           <span className="block font-medium text-ink hover:underline">{r.name}</span>
-          <span className="text-[11.5px] text-ink-muted">
+          <span className="text-[12px] text-ink-muted">
             {r.city}
             {off && " · access off"}
           </span>
@@ -191,7 +191,7 @@ function Row({ r, top, onOpen }: { r: EarningsRow; top: number; onOpen: (id: str
       <Td className="text-right"><Num>{formatPKR(r.today)}</Num></Td>
       <Td className="text-right">
         <Num>{formatPKR(r.month)}</Num>
-        <Num className={cn("block text-[11px] text-ink-muted", red(r.monthProfit))}>{formatPKR(r.monthProfit)} profit</Num>
+        <Num className={cn("block text-[12px] text-ink-muted", red(r.monthProfit))}>{formatPKR(r.monthProfit)} profit</Num>
       </Td>
       <Td className="text-right font-medium"><Num>{formatPKR(r.net)}</Num></Td>
       <Td><Spark values={r.daily.map((d) => d.net)} height={26} color={off ? "#A8A49B" : "#161618"} /></Td>

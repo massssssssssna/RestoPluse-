@@ -195,7 +195,7 @@ export function ReviewFlow({
             </button>
           )}
           {params?.preview && (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#C8D1DB] bg-[#EDF0F3] px-2 py-1 text-[11.5px] font-medium text-status-blue">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#C8D1DB] bg-[#EDF0F3] px-2 py-1 text-[12px] font-medium text-status-blue">
               <Eye size={12} /> Preview mode
             </span>
           )}
@@ -245,19 +245,19 @@ export function ReviewFlow({
           <div className="animate-rise space-y-4">
             {/* Verified receipt banner */}
             <section className="overflow-hidden rounded-xl border border-hairline bg-surface">
-              <div className="flex items-center gap-2 bg-ink px-5 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white">
+              <div className="flex items-center gap-2 bg-ink px-5 py-2.5 text-[12px] font-medium text-white">
                 <BadgeCheck size={15} className="text-[#9DB8A3]" /> {embedded ? "Verified order" : "Verified paid receipt"}
               </div>
               <div className="p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h1 className="font-serif-display text-[34px] leading-[1.02] text-ink">
+                    <h1 className="font-poster text-[32px] leading-[1.02] text-ink">
                       {info.restaurant_name}
-                      <span className="block text-[22px] italic text-ink-secondary">how was your visit?</span>
+                      <span className="mt-1 block font-sans text-[16px] font-normal tracking-normal text-ink-secondary [font-stretch:100%]">How was your visit?</span>
                     </h1>
                   </div>
                   <div className="shrink-0 rounded-md border border-dashed border-hairline-strong px-3 py-2 text-right">
-                    <p className="tabular-nums-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Order</p>
+                    <p className="text-[12px] text-ink-muted">Order</p>
                     <p className="tabular-nums-mono text-[15px] font-semibold">#{info.order_number}</p>
                   </div>
                 </div>
@@ -274,19 +274,19 @@ export function ReviewFlow({
               </div>
             </section>
 
-            <Step n="01" title="Overall experience" req>
+            <Step title="Overall experience" req>
               <div className="flex flex-wrap items-center gap-3">
                 <Stars value={overall} onChange={setOverall} label="Overall rating" />
                 <span className="text-[14px] font-medium text-ink-secondary">{overall ? `${WORDS[overall]} (${overall}/5)` : "Tap to rate"}</span>
               </div>
             </Step>
 
-            <Step n="02" title="Rate each dish on this receipt" req>
-              <div className="space-y-3">
+            <Step title="Rate each dish on this receipt" req>
+              <div className="divide-y divide-hairline">
                 {info.items.map((it) => {
                   const d = dish[it.menu_item_id] ?? { rating: 0, note: "" };
                   return (
-                    <div key={it.menu_item_id} className="rounded-lg border border-hairline p-3.5">
+                    <div key={it.menu_item_id} className="py-4 first:pt-0 last:pb-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-[14px] font-medium">{it.name} <span className="tabular-nums-mono text-ink-muted">×{it.qty}</span></p>
                         <Stars size={36} value={d.rating} onChange={(r) => setDish({ ...dish, [it.menu_item_id]: { ...d, rating: r } })} label={`Rate ${it.name}`} />
@@ -295,7 +295,7 @@ export function ReviewFlow({
                         value={d.note}
                         onChange={(e) => setDish({ ...dish, [it.menu_item_id]: { ...d, note: e.target.value } })}
                         placeholder={`Optional note about ${it.name.split(" (")[0]}…`}
-                        className="mt-2 h-10 w-full rounded-md border border-hairline bg-canvas px-3 text-[13px] outline-none focus:border-ink"
+                        className="mt-2 h-10 w-full rounded-md border border-hairline bg-canvas px-3 text-[13px] placeholder:text-ink-muted outline-none focus:border-ink"
                       />
                     </div>
                   );
@@ -303,7 +303,7 @@ export function ReviewFlow({
               </div>
             </Step>
 
-            <Step n="03" title="Service aspects" hint="Optional">
+            <Step title="Service aspects" hint="Optional">
               <div className="divide-y divide-hairline">
                 {ASPECTS.map((a) => (
                   <div key={a.key} className="flex items-center justify-between gap-3 py-1.5">
@@ -314,26 +314,26 @@ export function ReviewFlow({
               </div>
             </Step>
 
-            <Step n="04" title="Anything else?" hint="English, اردو or Roman Urdu">
+            <Step title="Anything else?" hint="English, اردو or Roman Urdu">
               <textarea
                 value={comment}
                 onChange={(e) => setComment(e.target.value.slice(0, 1800))}
                 placeholder="Khana bohat zabardast tha aur service fast thi!"
                 rows={4}
-                className="w-full rounded-md border border-hairline bg-canvas px-3 py-2.5 text-[14px] leading-relaxed outline-none focus:border-ink"
+                className="w-full rounded-md border border-hairline bg-canvas px-3 py-2.5 text-[14px] leading-relaxed placeholder:text-ink-muted outline-none focus:border-ink"
               />
-              <p className="tabular-nums-mono mt-1 text-right text-[11px] text-ink-muted">{comment.length}/1800</p>
+              <p className="tabular-nums-mono mt-1 text-right text-[12px] text-ink-muted">{comment.length}/1800</p>
             </Step>
           </div>
         )}
 
-        <p className="mt-8 text-center text-[11.5px] text-ink-muted">
+        <p className="mt-8 text-center text-[12px] text-ink-muted">
           Single-use review link · <Link href="/" className="underline underline-offset-2">RestoPulse+</Link>
         </p>
       </div>
 
       {phase === "valid" && (
-        <div className="fixed inset-x-0 bottom-0 border-t border-hairline bg-surface/95 backdrop-blur-md">
+        <div className="fixed inset-x-0 bottom-0 border-t border-hairline bg-surface ">
           <div className="mx-auto flex max-w-[560px] items-center gap-3 px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
             <p className="flex-1 text-[12px] text-ink-muted">
               {canSend ? "Ready to send." : !overall ? "Rate your overall visit." : !dishesDone ? "Rate every dish to continue." : "Add a short comment (3+ characters)."}
@@ -352,14 +352,13 @@ export function ReviewFlow({
   );
 }
 
-function Step({ n, title, req, hint, children }: { n: string; title: string; req?: boolean; hint?: string; children: React.ReactNode }) {
+function Step({ title, req, hint, children }: { title: string; req?: boolean; hint?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-hairline bg-surface p-5">
-      <p className="tabular-nums-mono flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
-        <span className="text-accent">{n}</span> {title}
-        {req && <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[9.5px] text-accent">Required</span>}
-        {hint && <span className="font-normal normal-case tracking-normal">· {hint}</span>}
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
+        {(req || hint) && <span className="text-[12.5px] text-ink-muted">{req ? "Required" : hint}</span>}
+      </div>
       <div className="mt-3.5">{children}</div>
     </section>
   );
@@ -369,7 +368,7 @@ function StateCard({ icon, title, body, extra }: { icon: React.ReactNode; title:
   return (
     <div className="animate-rise rounded-xl border border-hairline bg-surface px-6 py-10 text-center">
       <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-surface-subtle">{icon}</span>
-      <h1 className="font-serif-display mt-5 text-[30px] leading-tight text-ink">{title}</h1>
+      <h1 className="font-poster mt-5 text-[30px] leading-tight text-ink">{title}</h1>
       <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-ink-secondary">{body}</p>
       {extra}
     </div>

@@ -350,7 +350,7 @@ export function VoicePanel({ scope, demoAnswer }: { scope: "owner" | "manager"; 
   return (
     <div className="flex flex-1 flex-col px-5 py-6">
       <div className="rounded-xl border border-hairline bg-canvas p-6 text-center">
-        <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink-muted">{label}</p>
+        <p className="text-[12px] font-medium text-ink-muted">{label}</p>
         <div className="mt-4">
           <Waveform active={live && (!muted || agentTalking)} />
         </div>
@@ -358,7 +358,7 @@ export function VoicePanel({ scope, demoAnswer }: { scope: "owner" | "manager"; 
           {live ? "Speak in English or Urdu. Replies are kept to 2 to 4 short sentences." : "Start a call to talk to the assistant hands-free."}
         </p>
         {IS_LIVE && (
-          <div className="mt-3 inline-flex items-center gap-1 rounded-md border border-hairline bg-surface p-0.5 text-[11.5px]">
+          <div className="mt-3 inline-flex items-center gap-1 rounded-md border border-hairline bg-surface p-0.5 text-[12px]">
             {(
               [
                 ["en-PK", "English / Roman Urdu"],
@@ -377,7 +377,7 @@ export function VoicePanel({ scope, demoAnswer }: { scope: "owner" | "manager"; 
           </div>
         )}
         {live && transport === "browser" && (
-          <p className="mt-2 text-[11px] text-ink-muted">Browser voice connected to live Django AI</p>
+          <p className="mt-2 text-[12px] text-ink-muted">Browser voice connected to live Django AI</p>
         )}
       </div>
 
@@ -385,7 +385,7 @@ export function VoicePanel({ scope, demoAnswer }: { scope: "owner" | "manager"; 
 
       {lines.length > 0 && (
         <div className="mt-4 space-y-2 rounded-lg border border-hairline bg-surface p-4 text-[13px]" aria-live="polite">
-          <p className="tabular-nums-mono text-[10.5px] uppercase tracking-[0.14em] text-ink-muted">Live transcript</p>
+          <p className="text-[12px] text-ink-muted">Live transcript</p>
           {lines.map((l) => (
             <p key={l.id} className={cn(l.who === "ai" ? "text-ink" : "text-ink-secondary", !l.final && "opacity-70")}>
               <span className={cn("font-medium", l.who === "ai" ? "text-accent" : "text-ink")}>{l.who === "ai" ? "AI:" : "You:"}</span> {l.text}

@@ -121,7 +121,7 @@ export function OrderJourney({
             </motion.div>
           </AnimatePresence>
         </div>
-        <span className="tabular-nums-mono shrink-0 rounded-md bg-surface-subtle px-2 py-1 text-[11.5px] font-semibold text-ink-secondary">
+        <span className="tabular-nums-mono shrink-0 rounded-md bg-surface-subtle px-2 py-1 text-[12px] font-semibold text-ink-secondary">
           #{o.order_number}
         </span>
       </div>
@@ -175,7 +175,7 @@ export function OrderJourney({
                     {past ? <Check size={16} strokeWidth={2.4} /> : <Icon size={15} strokeWidth={1.75} />}
                   </motion.span>
                 </div>
-                <span className={cn("mt-1.5 whitespace-nowrap text-[10.5px]", past || current ? "font-medium text-ink" : "text-ink-muted")}>{s.label}</span>
+                <span className={cn("mt-1.5 whitespace-nowrap text-[12px]", past || current ? "font-medium text-ink" : "text-ink-muted")}>{s.label}</span>
               </li>
             );
           })}
@@ -187,14 +187,14 @@ export function OrderJourney({
         <div className="mx-4 mt-3 rounded-lg border border-hairline bg-canvas px-3.5 py-3">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">At your table by</p>
+              <p className="text-[12px] font-medium text-ink-muted">At your table by</p>
               <p className="tabular-nums-mono text-[26px] font-semibold leading-none tracking-[-0.02em]">{clockPKT(eta.at_table_by)}</p>
             </div>
             <p className="tabular-nums-mono pb-0.5 text-right text-[13px] font-semibold text-accent">
               {left > 1 ? `in about ${left} min` : "any moment"}
             </p>
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-hairline pt-2.5 text-[11px]">
+          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-hairline pt-2.5 text-[12px]">
             <Time
               label="Ready"
               value={clockPKT(o.ready_at ?? eta.ready_by)}
@@ -204,7 +204,7 @@ export function OrderJourney({
             <Time label="Waiter pickup" value={clockPKT(eta.pickup_by)} done={stage >= 3} />
             <Time label="At table" value={clockPKT(eta.at_table_by)} />
           </div>
-          <p className="mt-2.5 flex items-center gap-1.5 text-[10.5px] text-ink-muted">
+          <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-ink-muted">
             <Gauge size={12} strokeWidth={1.75} aria-hidden /> Smart estimate. {eta.basis}.
           </p>
         </div>
@@ -299,7 +299,7 @@ function ReviewCard({
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <p className="text-[13.5px] font-semibold leading-tight">How was your meal?</p>
-        <p className="mt-0.5 text-[11.5px] leading-snug text-ink-muted">Scan with your phone, or tap below. It goes to the manager once the bill is paid.</p>
+        <p className="mt-0.5 text-[12px] leading-snug text-ink-muted">Scan with your phone, or tap below. It goes to the manager once the bill is paid.</p>
         <button
           onClick={() => onReview(token)}
           className="mt-auto inline-flex h-11 items-center whitespace-nowrap justify-center gap-1.5 rounded-md bg-ink px-3 text-[13px] font-semibold text-white"

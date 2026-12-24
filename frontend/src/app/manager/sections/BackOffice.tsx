@@ -161,7 +161,7 @@ export function MenuSection({ s }: { s: DemoState }) {
               <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} className="tabular-nums-mono" />
             </Field>
             <div>
-              <p className="tabular-nums-mono mb-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Bill of materials · per portion</p>
+              <p className="mb-2 text-[12px] font-medium text-ink-muted">Bill of materials · per portion</p>
               <div className="overflow-hidden rounded-md border border-hairline">
                 {open.recipe.map((r) => {
                   const i = s.ingredients.find((x) => x.id === r.ingredient_id);
@@ -460,7 +460,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
       )}
       {/* Every waiter on shift serves every table; iPad orders go to whoever is least busy. */}
       <div className="mx-4 mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2.5 sm:mx-5">
-        <span className="tabular-nums-mono mr-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+        <span className="mr-1 text-[12px] font-medium text-ink-muted">
           Waiters on shift · {onShift.length}/{roster.length}
         </span>
         {roster.map((w) => (
@@ -476,23 +476,23 @@ export function FloorsSection({ s }: { s: DemoState }) {
             {w.startedAt !== null ? (
               <button
                 onClick={() => void demo.endShift(w.id)}
-                className="ml-0.5 h-6 rounded-full px-2 text-[11.5px] text-ink-secondary hover:bg-white hover:text-ink"
+                className="ml-0.5 h-6 rounded-full px-2 text-[12px] text-ink-secondary hover:bg-white hover:text-ink"
                 aria-label={`End ${w.name}'s shift`}
               >
                 End shift
               </button>
             ) : (
-              <span className="pr-2 text-[11.5px]">off</span>
+              <span className="pr-2 text-[12px]">off</span>
             )}
           </span>
         ))}
-        <span className="basis-full text-[11.5px] text-ink-muted">
+        <span className="basis-full text-[12px] text-ink-muted">
           Every waiter on shift serves every table. Table iPad orders go to whoever is least busy; calls reach all of them.
         </span>
       </div>
       <div className="grid gap-3 px-4 pb-5 sm:grid-cols-2 sm:px-5 xl:grid-cols-3">
         {tables.map((t) => (
-          <div key={t.id} className="glass rounded-xl p-4">
+          <div key={t.id} className="panel rounded-xl p-4">
             <div className="flex items-start justify-between">
               <div>
                 <p className="font-display text-lg font-semibold">{t.name}</p>
@@ -511,7 +511,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
               </div>
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">
-              <span className="text-[11.5px] text-ink-muted">Guests order with</span>
+              <span className="text-[12px] text-ink-muted">Guests order with</span>
               <Segmented
                 value={modeOf(t)}
                 onChange={(m) => void demo.setTableMode(t.id, m)}
@@ -536,7 +536,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
                 </button>
                 <div className="min-w-0 flex-1">
                   <p className="text-[12.5px] font-medium">Phones scan to order</p>
-                  <p className="text-[11px] text-ink-muted">The iPad login is paused.</p>
+                  <p className="text-[12px] text-ink-muted">The iPad login is paused.</p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     <Button size="sm" variant="secondary" onClick={() => setQrOpen(t.id)} disabled={!t.qr_token}>
                       <Printer size={13} strokeWidth={1.75} /> View & print
@@ -551,7 +551,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
             <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-dashed border-hairline-strong bg-canvas px-3 py-2">
               <span className="min-w-0">
                 <span className="tabular-nums-mono block truncate text-[12px]">{t.kiosk_email}</span>
-                <span className="tabular-nums-mono block text-[11px] text-ink-muted">password ••••••••</span>
+                <span className="tabular-nums-mono block text-[12px] text-ink-muted">password ••••••••</span>
               </span>
               <Button size="sm" variant="secondary" onClick={() => copy(t)} aria-label={`Copy ${t.name} login email`}>
                 {copied === t.id ? <Check size={13} className="text-status-green" /> : <Copy size={13} />}
@@ -590,7 +590,7 @@ export function FloorsSection({ s }: { s: DemoState }) {
           <div className="flex flex-col items-center gap-3 rounded-lg bg-surface-subtle py-6">
             <QrTent table={qrTable} restaurant={restaurant} site={site} />
             {qrTable.qr_token && (
-              <p className="tabular-nums-mono max-w-[300px] truncate text-[11px] text-ink-muted" title={qrUrl(site, qrTable.qr_token)}>
+              <p className="tabular-nums-mono max-w-[300px] truncate text-[12px] text-ink-muted" title={qrUrl(site, qrTable.qr_token)}>
                 {qrUrl(site, qrTable.qr_token)}
               </p>
             )}
@@ -750,7 +750,7 @@ export function StaffSection({ s }: { s: DemoState }) {
       <div className="grid grid-cols-3 gap-px border-y border-hairline bg-hairline">
         {(["WAITER", "CASHIER", "KDS"] as const).map((r) => (
           <div key={r} className="bg-surface px-4 py-3 sm:px-5">
-            <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">{r === "KDS" ? "Kitchen display" : `${r.toLowerCase()}s`}</p>
+            <p className="text-[12px] font-medium text-ink-muted first-letter:uppercase">{r === "KDS" ? "Kitchen display" : `${r.toLowerCase()}s`}</p>
             <p className="tabular-nums-mono mt-1 text-xl font-semibold">
               {s.staff.filter((x) => x.role === r && x.is_active).length}
               <span className="text-[13px] font-normal text-ink-muted"> / {r === "KDS" ? "max 1" : "1..N"}</span>
@@ -959,7 +959,7 @@ export function RefundsSection({ s }: { s: DemoState }) {
             <RankedBars rows={refundBreakdown(s).map((r) => ({ label: r.label, value: r.count, color: "#9E3B31" }))} valueLabel={(v) => `${v}×`} />
           </div>
           <div className="border-t border-hairline px-4 py-4 sm:px-5">
-            <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Shift summary</p>
+            <p className="text-[12px] font-medium text-ink-muted">Shift summary</p>
             <div className="mt-2 space-y-2">
               {s.shifts.slice(0, shiftsShown).map((sh) => (
                 <div key={sh.id} className="flex items-center justify-between text-[13px]">
@@ -1133,7 +1133,7 @@ export function HistorySection({ s }: { s: DemoState }) {
               <tr key={o.id} onClick={() => setOpen(o)} className="cursor-pointer hover:bg-surface-subtle/50">
                 <Td><Num className="font-semibold">#{o.order_number}</Num></Td>
                 <Td><Badge tone={STATUS_TONE[o.status]}>{o.status.replace("_", " ").toLowerCase()}</Badge></Td>
-                <Td>{o.actor_name_snapshot}<p className="text-[11.5px] text-ink-muted">{o.source.replace("_", " ").toLowerCase()}</p></Td>
+                <Td>{o.actor_name_snapshot}<p className="text-[12px] text-ink-muted">{o.source.replace("_", " ").toLowerCase()}</p></Td>
                 <Td className="text-ink-secondary">{o.cashier_name_snapshot ?? "—"}</Td>
                 <Td className="text-ink-secondary">{o.table_name_snapshot ? `${o.floor_name_snapshot} · ${o.table_name_snapshot}` : "Takeaway"}</Td>
                 <Td className="text-right"><Num>{formatPKR(o.net_total_pkr ?? 0)}</Num></Td>
@@ -1155,7 +1155,7 @@ export function HistorySection({ s }: { s: DemoState }) {
                 ["Table", open.table_name_snapshot ? `${open.floor_name_snapshot} · ${open.table_name_snapshot}` : "Takeaway"],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-md border border-hairline bg-canvas p-3">
-                  <p className="text-[11px] text-ink-muted">{k}</p>
+                  <p className="text-[12px] text-ink-muted">{k}</p>
                   <p className="mt-0.5 truncate font-medium">{v}</p>
                 </div>
               ))}
@@ -1224,7 +1224,7 @@ export function ReviewsSection({ s }: { s: DemoState }) {
             <p className="mt-2.5 text-[13.5px] leading-relaxed text-ink">&ldquo;{r.comment}&rdquo;</p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {r.evidence_quotes.map((q) => (
-                <span key={q} className="rounded bg-accent-soft px-1.5 py-0.5 text-[11.5px] text-accent">{q}</span>
+                <span key={q} className="rounded bg-accent-soft px-1.5 py-0.5 text-[12px] text-accent">{q}</span>
               ))}
             </div>
             <p className="mt-2.5 text-[12px] text-ink-muted">

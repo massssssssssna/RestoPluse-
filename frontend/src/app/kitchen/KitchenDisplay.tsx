@@ -177,17 +177,17 @@ export function KitchenDisplay() {
           <LogoMark tone="light" size={28} className="shrink-0" />
           <div className="min-w-0 leading-tight">
             <p className="max-w-[18rem] truncate font-display text-[17px] font-bold tracking-[-0.01em] 2xl:max-w-[26rem] 2xl:text-xl" title={restaurant}>{restaurant}</p>
-            <p className="tabular-nums-mono mt-0.5 text-[10.5px] uppercase tracking-[0.16em] text-stone-500">Kitchen · pass station</p>
+            <p className="mt-0.5 text-[12px] text-stone-400">Kitchen · pass station</p>
           </div>
         </div>
         <span
           className={cn(
-            "tabular-nums-mono inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
+            "inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1 text-[12px] font-medium",
             conn === "live" ? "border-[#34483A] text-[#9DB8A3]" : "border-[#5A2A25] text-[#D99A92]"
           )}
           title={conn === "live" ? "Connected: new tickets arrive instantly" : "Reconnecting: tickets refresh every 30 seconds"}
         >
-          <span className={cn("size-1.5 rounded-full", conn === "live" ? "animate-pulse-dot bg-[#9DB8A3]" : "bg-[#D99A92]")} />
+          <span className={cn("size-1.5 rounded-full", conn === "live" ? "bg-[#9DB8A3]" : "bg-[#D99A92]")} />
           {conn === "live" ? "Live" : conn === "connecting" ? "Connecting" : "Offline"}
         </span>
 
@@ -201,7 +201,7 @@ export function KitchenDisplay() {
           ] as const).map(([l, v, c]) => (
             <div key={l} className="flex items-baseline gap-2 px-3.5 py-1.5 2xl:px-4">
               <span className="tabular-nums-mono text-[22px] font-bold 2xl:text-[26px]" style={{ color: c }}>{v}</span>
-              <span className="text-[10.5px] uppercase tracking-[0.12em] text-stone-500">{l}</span>
+              <span className="text-[12px] text-stone-400">{l}</span>
             </div>
           ))}
         </div>
@@ -255,7 +255,7 @@ export function KitchenDisplay() {
           <span className="tabular-nums-mono ml-2 text-xl font-semibold text-stone-200 2xl:text-2xl">{clock}</span>
           <button
             onClick={() => void signOutEverywhere()}
-            className="ml-1 flex size-10 items-center justify-center rounded-md text-stone-500 hover:text-stone-100"
+            className="ml-1 flex size-10 items-center justify-center rounded-md text-stone-400 hover:text-stone-100"
             aria-label="Sign out"
           >
             <LogOut size={16} />
@@ -267,9 +267,9 @@ export function KitchenDisplay() {
 
       {/* Ticket rail: paper slips hung on a steel bar */}
       <main className="relative min-h-0 flex-1">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-3 border-b border-[#3A3631] bg-gradient-to-b from-[#2C2925] to-[#1F1D1A]" aria-hidden />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-3 border-b border-[#3A3631] bg-[#25221F]" aria-hidden />
         {shown.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center text-stone-500">
+          <div className="flex h-full flex-col items-center justify-center text-stone-400">
             <ChefHat size={56} strokeWidth={1.2} />
             <p className="mt-4 font-display text-2xl text-stone-300">All caught up</p>
             <p className="mt-1 text-sm">New tickets drop onto the rail with a chime.</p>
@@ -289,7 +289,7 @@ export function KitchenDisplay() {
                       "relative overflow-hidden rounded-b-[6px] bg-[#F3EEE4] text-[#1C1A17] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.7)]",
                       flash === t.id && "animate-[ticket-in_0.6s_ease-out] outline-3 outline-offset-2 outline-[#C9A15A]"
                     )}
-                    style={{ boxShadow: `inset 5px 0 0 ${tone.stripe}, 0 10px 24px -12px rgba(0,0,0,0.7)` }}
+                    style={{ boxShadow: `inset 0 0 0 2px ${tone.stripe}, 0 10px 24px -12px rgba(0,0,0,0.7)` }}
                   >
                     {/* perforated top edge */}
                     <div className="h-2 bg-[radial-gradient(circle_at_5px_0,transparent_3.5px,#F3EEE4_4px)] bg-[length:10px_8px] bg-kds-bg" aria-hidden />
@@ -300,7 +300,7 @@ export function KitchenDisplay() {
                         <span className="tabular-nums-mono text-[22px] font-bold tracking-tight 2xl:text-[26px]">#{t.order_number.replace("RP-", "")}</span>
                       </div>
                       <span
-                        className={cn("tabular-nums-mono rounded-[4px] px-2 py-0.5 text-[20px] font-bold 2xl:text-[24px]", level === "late" && "animate-pulse-dot")}
+                        className={cn("tabular-nums-mono rounded-[4px] px-2 py-0.5 text-[20px] font-bold 2xl:text-[24px]")}
                         style={{ background: tone.chip, color: tone.chipText }}
                       >
                         {formatElapsedMMSS(sec)}
@@ -326,22 +326,22 @@ export function KitchenDisplay() {
                           <div className="flex items-start gap-3">
                             <span className={cn("tabular-nums-mono flex h-8 min-w-10 items-center justify-center rounded-[4px] px-1.5 text-[20px] font-bold 2xl:h-9 2xl:text-[24px]", it.voided ? "border border-[#9E3B31] text-[#9E3B31]" : "bg-[#1C1A17] text-[#F3EEE4]")}>{it.qty}</span>
                             <span className={cn("pt-0.5 text-[19px] leading-snug font-semibold 2xl:text-[22px]", it.voided && "line-through")}>{it.name}</span>
-                            {it.voided && <span className="mt-1 ml-auto rounded-[3px] bg-[#9E3B31] px-1.5 py-0.5 text-[11px] font-bold tracking-wider text-[#FFF4F1] uppercase">Removed</span>}
+                            {it.voided && <span className="mt-1 ml-auto rounded-[3px] bg-[#9E3B31] px-1.5 py-0.5 text-[12px] font-bold text-[#FFF4F1]">Removed</span>}
                           </div>
                           {it.notes && (
-                            <p className="mt-1.5 ml-[52px] border-l-[3px] border-[#A27A35] bg-[#E9DFCB] px-2 py-1 text-[14px] font-semibold text-[#5A4120] italic">{it.notes}</p>
+                            <p className="mt-1.5 ml-[52px] rounded-[3px] bg-[#E6D8BB] px-2 py-1 text-[15px] font-semibold text-[#4A3416]">{it.notes}</p>
                           )}
                         </li>
                       ))}
                     </ul>
                     <div className="flex gap-2 px-3 pb-3">
                       {t.status === "PENDING" && (
-                        <button onClick={() => demo.bumpOrder(t.id, "PENDING")} className="h-14 flex-1 rounded-[5px] bg-[#1C1A17] text-[16px] font-bold tracking-[0.08em] text-[#F3EEE4] uppercase hover:bg-[#2E2B27] active:scale-[0.99]">
+                        <button onClick={() => demo.bumpOrder(t.id, "PENDING")} className="h-14 flex-1 rounded-[5px] bg-[#1C1A17] text-[16px] font-bold text-[#F3EEE4] hover:bg-[#2E2B27] active:scale-[0.99]">
                           Start cooking
                         </button>
                       )}
                       {t.status === "PREPARING" && (
-                        <button onClick={() => demo.bumpOrder(t.id, "PREPARING")} className="h-14 flex-1 rounded-[5px] bg-[#3F6A4C] text-[16px] font-bold tracking-[0.08em] text-[#F3EEE4] uppercase hover:bg-[#355B41] active:scale-[0.99]">
+                        <button onClick={() => demo.bumpOrder(t.id, "PREPARING")} className="h-14 flex-1 rounded-[5px] bg-[#3F6A4C] text-[16px] font-bold text-[#F3EEE4] hover:bg-[#355B41] active:scale-[0.99]">
                           Mark ready
                         </button>
                       )}
@@ -357,7 +357,7 @@ export function KitchenDisplay() {
                       )}
                     </div>
                     {t.status === "PREPARING" && (
-                      <p className="tabular-nums-mono border-t border-dashed border-[#CFC5B3] px-4 py-1.5 text-[11px] text-[#7A7266]">
+                      <p className="tabular-nums-mono border-t border-dashed border-[#CFC5B3] px-4 py-1.5 text-[12px] text-[#6A6358]">
                         Stock deducted · on the line {formatElapsedMMSS(t.preparing_at ? elapsed(t.preparing_at) : 0)}
                       </p>
                     )}
@@ -371,18 +371,18 @@ export function KitchenDisplay() {
 
       {/* Ready rail */}
       <footer className="flex h-14 shrink-0 items-center gap-3 overflow-hidden border-t border-kds-border bg-[#100F0D] px-5 2xl:h-16">
-        <span className="tabular-nums-mono shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9DB8A3]">On the pass</span>
+        <span className="shrink-0 text-[12px] font-medium text-[#9DB8A3]">On the pass</span>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {ready.length === 0 && <span className="text-[13px] text-stone-600">Nothing waiting</span>}
+          {ready.length === 0 && <span className="text-[13px] text-stone-400">Nothing waiting</span>}
           {ready.map((t) => (
             <span key={t.id} className="tabular-nums-mono inline-flex h-9 shrink-0 items-center gap-2 rounded-[5px] border border-[#34483A] bg-[#18201A] px-3 text-[14px] font-semibold text-[#DCE6DE]">
               #{t.order_number.replace("RP-", "")}
               <span className="font-sans font-normal text-[#9DB8A3]">{t.where.split(" · ").pop()}</span>
-              <span className="text-stone-500">{t.ready_at ? formatElapsedMMSS(elapsed(t.ready_at)) : ""}</span>
+              <span className="text-stone-400">{t.ready_at ? formatElapsedMMSS(elapsed(t.ready_at)) : ""}</span>
             </span>
           ))}
         </div>
-        <span className="ml-auto hidden shrink-0 text-[12px] text-stone-600 xl:inline">Keys 1–9 bump tickets · No prices on this screen</span>
+        <span className="ml-auto hidden shrink-0 text-[12px] text-stone-400 xl:inline">Keys 1–9 bump tickets · No prices on this screen</span>
       </footer>
 
       {soldOutOpen && (
@@ -397,7 +397,7 @@ export function KitchenDisplay() {
             <div className="flex items-center justify-between border-b border-kds-border px-5 py-4">
               <div>
                 <p className="font-display text-xl font-bold">Sold out today</p>
-                <p className="text-[12.5px] text-stone-500">Tap a dish to stop new orders for it. Waiters and table iPads update at once.</p>
+                <p className="text-[12.5px] text-stone-400">Tap a dish to stop new orders for it. Waiters and table iPads update at once.</p>
               </div>
               <button onClick={() => setSoldOutOpen(false)} className="h-10 rounded-md border border-kds-border px-3 text-[13px] text-stone-300">Close</button>
             </div>
@@ -414,9 +414,9 @@ export function KitchenDisplay() {
                   >
                     <span>
                       {m.name}
-                      <span className="ml-2 text-[12px] text-stone-500">{m.category_name}</span>
+                      <span className="ml-2 text-[12px] text-stone-400">{m.category_name}</span>
                     </span>
-                    <span className="tabular-nums-mono text-[12px] font-semibold tracking-wider uppercase">{m.is_available ? "On" : "Sold out"}</span>
+                    <span className="text-[12px] font-medium">{m.is_available ? "On" : "Sold out"}</span>
                   </button>
                 </li>
               ))}
@@ -441,7 +441,7 @@ export function KitchenDisplay() {
             >
               Start kitchen shift
             </button>
-            <p className="tabular-nums-mono mt-5 text-[12px] text-stone-600">{active.length} open tickets · {ready.length} ready</p>
+            <p className="tabular-nums-mono mt-5 text-[12px] text-stone-400">{active.length} open tickets · {ready.length} ready</p>
           </div>
         </div>
       )}

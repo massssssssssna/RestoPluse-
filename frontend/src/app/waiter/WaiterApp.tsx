@@ -169,8 +169,8 @@ export function WaiterApp() {
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4">
         <MenuPad menu={s.menu} categories={s.categories} qty={cart.qty} add={cart.add} columns="grid-cols-1 lg:grid-cols-2" />
         {cart.lines.length > 0 && (
-          <div className="glass mt-5 rounded-xl">
-            <p className="tabular-nums-mono border-b border-hairline px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Kitchen notes</p>
+          <div className="panel mt-5 rounded-xl">
+            <p className="border-b border-hairline px-4 py-2.5 text-[12px] font-medium text-ink-muted">Kitchen notes</p>
             {cart.lines.map((l) => {
               const m = s.menu.find((x) => x.id === l.menu_item_id)!;
               return (
@@ -253,14 +253,14 @@ export function WaiterApp() {
               <div className="mt-auto space-y-1.5">
                 <Badge tone={st.tone} dot>{st.label}</Badge>
                 {first && now && (
-                  <p className="tabular-nums-mono text-[11.5px] text-ink-muted">
+                  <p className="tabular-nums-mono text-[12px] text-ink-muted">
                     {orders.length} order{orders.length > 1 ? "s" : ""} · {formatElapsedMMSS((now - new Date(first.created_at).getTime()) / 1000)}
                     {first.source === "TABLE_KIOSK" && <Tablet size={11} className="ml-1 inline" />}
                     {first.source === "TABLE_QR" && <QrCode size={11} className="ml-1 inline" />}
                   </p>
                 )}
               </div>
-              {t.status === "READY_TO_SERVE" && <span className="absolute -top-1.5 -right-1.5 size-3.5 animate-pulse-dot rounded-full border-2 border-canvas bg-status-green" />}
+              {t.status === "READY_TO_SERVE" && <span className="absolute -top-1.5 -right-1.5 size-3.5 rounded-full border-2 border-canvas bg-status-green" />}
             </button>
           );
         })}
@@ -323,7 +323,7 @@ export function WaiterApp() {
             </Button>
           )}
           {shiftMenu && onShift && (
-            <div role="menu" className="glass absolute right-0 top-12 z-40 w-72 rounded-xl p-3 shadow-[0_24px_48px_-20px_rgba(22,22,24,0.4)]">
+            <div role="menu" className="panel absolute right-0 top-12 z-40 w-72 rounded-xl p-3 shadow-[0_24px_48px_-20px_rgba(22,22,24,0.4)]">
               <p className="text-[13.5px] font-semibold">End your shift?</p>
               <p className="mt-1 text-[12px] text-ink-muted">Orders you haven&apos;t served yet and calls you took go back to the floor for the waiters still on shift.</p>
               <Button size="lg" variant="secondary" role="menuitem" disabled={shiftBusy} onClick={toggleShift} className="mt-3 w-full">
@@ -377,7 +377,7 @@ export function WaiterApp() {
         >
           <Bell size={18} />
           {readyCount + myCalls.length > 0 && (
-            <span className="tabular-nums-mono absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">{readyCount + myCalls.length}</span>
+            <span className="tabular-nums-mono absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[12px] font-bold text-white">{readyCount + myCalls.length}</span>
           )}
         </span>
         <button
@@ -459,7 +459,7 @@ export function WaiterApp() {
                 ["Ready to serve", toServe.length],
               ].map(([l, v]) => (
                 <div key={l as string} className="bg-surface p-4">
-                  <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">{l}</p>
+                  <p className="text-[12px] font-medium text-ink-muted">{l}</p>
                   <p className="tabular-nums-mono mt-1 text-2xl font-semibold">{v}</p>
                 </div>
               ))}
@@ -533,7 +533,7 @@ function ShiftGate({
         </Button>
         <button onClick={onPeek} className="mt-2 h-11 w-full rounded-md text-[13px] text-ink-muted hover:text-ink">Just look around</button>
         <div className="mt-4 border-t border-hairline pt-4">
-          <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">On the floor now</p>
+          <p className="text-[12px] font-medium text-ink-muted">On the floor now</p>
           {on.length === 0 ? (
             <p className="mt-2 text-[13px] text-ink-muted">Nobody yet. Guests&apos; orders wait in Unclaimed until someone starts.</p>
           ) : (
@@ -553,7 +553,7 @@ function ShiftGate({
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="tabular-nums-mono pt-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">{children}</h2>;
+  return <h2 className="pt-2 text-[12px] font-medium text-ink-muted">{children}</h2>;
 }
 
 /** A table call. Whoever taps "On my way" owns it; everyone else sees who is going. */
@@ -630,8 +630,8 @@ function OrderCard({
         {o.items.map((it) => (
           <span key={it.id} className={cn("flex items-center gap-2 text-[13px]", it.voided_at && "text-ink-muted line-through")}>
             <span className="tabular-nums-mono font-semibold">{it.qty}×</span> {it.item_name_snapshot}
-            {it.notes && <span className="text-[11.5px] text-status-amber">({it.notes})</span>}
-            {it.voided_at && <span className="text-[11px] no-underline">removed</span>}
+            {it.notes && <span className="text-[12px] text-status-amber">({it.notes})</span>}
+            {it.voided_at && <span className="text-[12px] no-underline">removed</span>}
             {mine && o.status === "PENDING" && unpaid && !it.voided_at && (
               <VoidButton label={it.item_name_snapshot} onVoid={(reason) => demo.voidItem(o.id, it.id, reason)} />
             )}
@@ -643,7 +643,7 @@ function OrderCard({
           {["Received", "Cooking", "Ready"].map((l, i) => (
             <div key={l}>
               <div className={cn("h-1.5 rounded-full", i <= idx ? (idx === 2 ? "bg-status-green" : "bg-accent") : "bg-surface-subtle")} />
-              <p className={cn("mt-1 text-[11px]", i <= idx ? "text-ink" : "text-ink-muted")}>{l}</p>
+              <p className={cn("mt-1 text-[12px]", i <= idx ? "text-ink" : "text-ink-muted")}>{l}</p>
             </div>
           ))}
         </div>

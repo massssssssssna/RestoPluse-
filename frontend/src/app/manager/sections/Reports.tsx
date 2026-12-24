@@ -110,7 +110,7 @@ export function Reports({ s, now }: { s: DemoState; now: number }) {
         <div className={cn("px-2 pb-2 transition-opacity sm:px-3", profit.loading && "opacity-60")}>
           <ProfitChart data={rows} />
         </div>
-        <div className="flex flex-wrap items-center gap-4 px-4 pb-3 text-[11.5px] text-ink-muted sm:px-5">
+        <div className="flex flex-wrap items-center gap-4 px-4 pb-3 text-[12px] text-ink-muted sm:px-5">
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ink" />Net sales</span>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-[#8F6624]" />Food cost</span>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-[#4E6278]" />Expenses</span>
@@ -134,7 +134,7 @@ export function Reports({ s, now }: { s: DemoState; now: number }) {
                 <tr key={r.key} className="hover:bg-surface-subtle/60">
                   <Td className="whitespace-nowrap">
                     {r.label}
-                    {grain !== "daily" && <span className="tabular-nums-mono ml-2 text-[11px] text-ink-muted">{r.days}d</span>}
+                    {grain !== "daily" && <span className="tabular-nums-mono ml-2 text-[12px] text-ink-muted">{r.days}d</span>}
                   </Td>
                   <Td className="text-right"><Num>{r.orders.toLocaleString("en-PK")}</Num></Td>
                   <Td className="text-right"><Num>{formatPKR(r.net)}</Num></Td>
@@ -170,9 +170,9 @@ export function Reports({ s, now }: { s: DemoState; now: number }) {
                   ["Expected profit", f.projected?.profit ?? 0, f.total ? `${pct(((f.projected?.profit ?? 0) / f.total) * 100)} margin` : ""],
                 ].map(([label, v, sub]) => (
                   <div key={String(label)} className="bg-surface px-4 py-3">
-                    <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">{label}</p>
+                    <p className="text-[12px] font-medium text-ink-muted">{label}</p>
                     <p className={cn("tabular-nums-mono mt-1 text-[17px] font-semibold", Number(v) < 0 ? "text-status-red" : "text-ink")}>{formatPKR(Number(v))}</p>
-                    <p className="tabular-nums-mono mt-0.5 text-[11px] text-ink-muted">{sub}</p>
+                    <p className="tabular-nums-mono mt-0.5 text-[12px] text-ink-muted">{sub}</p>
                   </div>
                 ))}
               </div>
@@ -209,7 +209,7 @@ export function Reports({ s, now }: { s: DemoState; now: number }) {
                   </tbody>
                 </T>
               </TableWrap>
-              <div className="space-y-0.5 px-4 py-3 text-[11.5px] text-ink-muted sm:px-5">
+              <div className="space-y-0.5 px-4 py-3 text-[12px] text-ink-muted sm:px-5">
                 <p>{f.method} · {f.trainedOnDays} days of history{f.errorPct !== null ? ` · last week off by ${f.errorPct}%` : ""}</p>
                 {f.projected && <p>Costs: {f.projected.basis}</p>}
                 {f.note && <p className="text-status-amber">{f.note}</p>}
@@ -222,7 +222,7 @@ export function Reports({ s, now }: { s: DemoState; now: number }) {
           <CardHeader icon={<Clock3 size={15} strokeWidth={1.75} />} title="Next hour" subtitle="Sales estimate for the coming hour" />
           {nh.data ? (
             <div className="space-y-3 px-4 pb-5 text-[12.5px] sm:px-5">
-              <p className="tabular-nums-mono text-[11.5px] text-ink-muted">{hhmm(nh.data.start)} – {hhmm(nh.data.end)}</p>
+              <p className="tabular-nums-mono text-[12px] text-ink-muted">{hhmm(nh.data.start)} – {hhmm(nh.data.end)}</p>
               <p className="tabular-nums-mono text-[28px] font-semibold tracking-[-0.02em] text-ink">{formatPKR(nh.data.estimate)}</p>
               {nh.data.typical === 0 && nh.data.estimate === 0 ? (
                 <p className="text-ink-secondary">Usually no sales at this hour in the last 8 weeks.</p>
@@ -241,7 +241,7 @@ export function Reports({ s, now }: { s: DemoState; now: number }) {
                   </Badge>
                 </div>
               </div>
-              <p className="text-[11.5px] leading-relaxed text-ink-muted">{nh.data.basis}</p>
+              <p className="text-[12px] leading-relaxed text-ink-muted">{nh.data.basis}</p>
             </div>
           ) : (
             <p className="px-4 pb-5 text-[12.5px] text-ink-muted sm:px-5">Working it out…</p>

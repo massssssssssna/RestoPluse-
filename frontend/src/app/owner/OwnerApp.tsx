@@ -184,7 +184,7 @@ function Overview({
               </span>
               <div className="min-w-0">
                 <p className="truncate text-[12.5px] font-medium text-ink">{st.label}</p>
-                <p className="tabular-nums-mono text-[11.5px] text-ink-muted">{n} of {s.tenants.length} tenants</p>
+                <p className="tabular-nums-mono text-[12px] text-ink-muted">{n} of {s.tenants.length} tenants</p>
               </div>
               {i < 3 && <ChevronRight size={16} className="ml-auto hidden text-hairline-strong md:block" />}
             </div>
@@ -237,11 +237,10 @@ function Overview({
       <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
         <Card>
           <CardHeader title="Needs attention" subtitle="Expiring soon or switched off" />
-          <ul className="space-y-2 px-4 pb-5 sm:px-5">
+          <ul className="divide-y divide-hairline border-t border-hairline">
             {[...soon, ...off].map((t) => (
               <li key={t.id}>
-                <button onClick={() => inspect(t.id)} className="flex w-full items-center gap-3 rounded-md border border-hairline px-3.5 py-3 text-left hover:border-hairline-strong">
-                  <span className="h-9 w-1 rounded-full" style={{ background: STATUS[t.status].color }} />
+                <button onClick={() => inspect(t.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-subtle sm:px-5">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px] font-medium">{t.name}</span>
                     <span className="text-[12px] text-ink-muted">{t.city} · {t.manager_name}</span>
@@ -263,7 +262,7 @@ function Overview({
                   <span className="text-ink-muted"> · {a.tenant_name_snapshot}</span>
                 </p>
                 <p className="text-[12px] text-ink-muted">{a.details}</p>
-                <p className="tabular-nums-mono text-[11px] text-ink-muted/80">{formatPKTDateTime(a.created_at)} · {a.actor_name_snapshot}</p>
+                <p className="tabular-nums-mono text-[12px] text-ink-muted">{formatPKTDateTime(a.created_at)} · {a.actor_name_snapshot}</p>
               </li>
             ))}
           </ol>
@@ -285,7 +284,7 @@ function Ring({ value, total }: { value: number; total: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <Num className="text-xl font-semibold">{value}/{total}</Num>
-        <span className="text-[10.5px] text-ink-muted">serving</span>
+        <span className="text-[12px] text-ink-muted">serving</span>
       </div>
     </div>
   );
@@ -303,7 +302,7 @@ function ExpiryPath({ s, now, onPick }: { s: DemoState; now: number; onPick: (id
           {/* axis */}
           <div className="relative ml-[150px] h-6 border-b border-hairline">
             {[-10, 0, 7, 30, 60, 90].map((d) => (
-              <span key={d} className={cn("tabular-nums-mono absolute text-[10.5px] text-ink-muted", d === 90 ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: `${x(d)}%` }}>
+              <span key={d} className={cn("tabular-nums-mono absolute text-[12px] text-ink-muted", d === 90 ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: `${x(d)}%` }}>
                 {d === 0 ? "Today" : d > 0 ? `+${d}d` : `${d}d`}
               </span>
             ))}
@@ -323,7 +322,7 @@ function ExpiryPath({ s, now, onPick }: { s: DemoState; now: number; onPick: (id
                 <button key={t.id} onClick={() => onPick(t.id)} className="group relative flex h-12 w-full items-center text-left">
                   <span className="w-[150px] shrink-0 pr-3">
                     <span className="block truncate text-[13px] font-medium group-hover:text-accent">{t.name}</span>
-                    <span className="block truncate text-[11px] text-ink-muted">{t.city}</span>
+                    <span className="block truncate text-[12px] text-ink-muted">{t.city}</span>
                   </span>
                   <span className="relative h-full flex-1">
                     <span
@@ -331,7 +330,7 @@ function ExpiryPath({ s, now, onPick }: { s: DemoState; now: number; onPick: (id
                       style={{ left: `${x(reg)}%`, width: `${Math.max(0, x(d) - x(reg))}%`, background: st.color, opacity: 0.28 }}
                     />
                     <span
-                      className="tabular-nums-mono absolute top-1/2 flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-md border bg-surface px-2 text-[11px] font-semibold shadow-[0_1px_0_rgba(22,22,24,0.04)] transition-transform group-hover:scale-105"
+                      className="tabular-nums-mono absolute top-1/2 flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-md border bg-surface px-2 text-[12px] font-semibold shadow-[0_1px_0_rgba(22,22,24,0.04)] transition-transform group-hover:scale-105"
                       style={{ left: `${x(d)}%`, borderColor: st.color, color: st.color }}
                     >
                       <span className="size-1.5 rounded-full" style={{ background: st.color }} />
@@ -432,7 +431,7 @@ function Tenants({ s, now, inspect, suspend }: { s: DemoState; now: number; insp
                   <Td className="text-ink-secondary"><Num>{formatPKTDate(t.registered_at)}</Num></Td>
                   <Td>
                     <Num>{formatPKTDate(t.expires_at)}</Num>
-                    <p className={cn("tabular-nums-mono text-[11.5px]", d <= 0 ? "text-status-red" : d <= 7 ? "text-status-amber" : "text-ink-muted")}>
+                    <p className={cn("tabular-nums-mono text-[12px]", d <= 0 ? "text-status-red" : d <= 7 ? "text-status-amber" : "text-ink-muted")}>
                       {d <= 0 ? `${-d}d ago` : `in ${d}d`}
                     </p>
                   </Td>
@@ -519,7 +518,7 @@ function Audit({ s }: { s: DemoState }) {
                 <Td><Badge tone={a.action.includes("SUSPEND") || a.action.includes("EXPIRED") || a.action.includes("REFUND") ? "red" : a.action.includes("EXTEND") || a.action.includes("CREATED") ? "green" : "neutral"}>{a.action.replace(/_/g, " ").toLowerCase()}</Badge></Td>
                 <Td>{a.tenant_name_snapshot ?? "—"}</Td>
                 <Td className="max-w-[340px] text-ink-secondary">{a.details}</Td>
-                <Td>{a.actor_name_snapshot}<p className="text-[11.5px] text-ink-muted">{a.actor_role_snapshot.replace("_", " ").toLowerCase()}</p></Td>
+                <Td>{a.actor_name_snapshot}<p className="text-[12px] text-ink-muted">{a.actor_role_snapshot.replace("_", " ").toLowerCase()}</p></Td>
               </tr>
             ))}
           </tbody>
@@ -602,7 +601,7 @@ function CreateTenant({ open, onClose, now }: { open: boolean; onClose: () => vo
     >
       <div className="space-y-6 p-5">
         <section className="space-y-3">
-          <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">1 · Business</p>
+          <p className="text-[12px] font-medium text-ink-muted">1 · Business</p>
           <Field label="Business name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Mandi House" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="City">
@@ -617,7 +616,7 @@ function CreateTenant({ open, onClose, now }: { open: boolean; onClose: () => vo
           <Field label="Contact phone"><Input value={f.contact_phone} onChange={(e) => setF({ ...f, contact_phone: e.target.value })} placeholder="+92 …" className="tabular-nums-mono" /></Field>
         </section>
         <section className="space-y-3">
-          <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">2 · Manager login</p>
+          <p className="text-[12px] font-medium text-ink-muted">2 · Manager login</p>
           <Field label="Manager name"><Input value={f.manager_name} onChange={(e) => setF({ ...f, manager_name: e.target.value })} /></Field>
           <Field label="Manager email"><Input type="email" value={f.manager_email} onChange={(e) => setF({ ...f, manager_email: e.target.value })} placeholder="manager@restaurant.pk" /></Field>
           <Field label="Temporary password" hint="The manager is asked to change it on first sign-in.">
@@ -625,7 +624,7 @@ function CreateTenant({ open, onClose, now }: { open: boolean; onClose: () => vo
           </Field>
         </section>
         <section className="space-y-3">
-          <p className="tabular-nums-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">3 · Access window (PKT)</p>
+          <p className="text-[12px] font-medium text-ink-muted">3 · Access window (PKT)</p>
           <Field label="Registered at"><Input type="datetime-local" value={reg} onChange={(e) => setReg(e.target.value)} className="tabular-nums-mono" /></Field>
           <div>
             <span className="mb-1.5 block text-[12.5px] font-medium text-ink-secondary">Auto-deactivation</span>
@@ -703,23 +702,23 @@ function Inspect({ s, id, now, onClose, onSuspend }: { s: DemoState; id: string 
           {[["Staff", t.staff_count], ["Tables", t.table_count], ["KDS", `${t.kds_count}/1`]].map(([l, v]) => (
             <div key={l as string} className="bg-surface py-3">
               <Num className="text-lg font-semibold">{v}</Num>
-              <p className="text-[11.5px] text-ink-muted">{l}</p>
+              <p className="text-[12px] text-ink-muted">{l}</p>
             </div>
           ))}
         </div>
         <div className="text-[13px]">
-          <p className="tabular-nums-mono mb-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Manager</p>
+          <p className="mb-2 text-[12px] font-medium text-ink-muted">Manager</p>
           <p className="font-medium">{t.manager_name}</p>
           <p className="tabular-nums-mono text-ink-secondary">{t.manager_email} · {t.contact_phone}</p>
         </div>
         <div>
-          <p className="tabular-nums-mono mb-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">Lifecycle history</p>
+          <p className="mb-3 text-[12px] font-medium text-ink-muted">Lifecycle history</p>
           <ol className="relative ml-1 border-l border-hairline">
             {events.map((e) => (
               <li key={e.id} className="relative pb-4 pl-5 last:pb-0">
                 <span className={cn("absolute top-1 -left-[5px] size-[9px] rounded-full border-2 border-surface", e.kind === "SUSPENDED" || e.kind === "EXPIRED" ? "bg-status-red" : e.kind === "EXTENDED" || e.kind === "REACTIVATED" ? "bg-status-green" : "bg-ink")} />
                 <p className="text-[13px] font-medium">{e.label}</p>
-                <p className="tabular-nums-mono text-[11.5px] text-ink-muted">{formatPKTDateTime(e.at)}</p>
+                <p className="tabular-nums-mono text-[12px] text-ink-muted">{formatPKTDateTime(e.at)}</p>
               </li>
             ))}
           </ol>

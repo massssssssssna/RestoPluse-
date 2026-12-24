@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, Download, Sparkles, Star, TrendingDown } from "lucide-react";
+import { AlertTriangle, Download, MessageSquareText, Star, TrendingDown } from "lucide-react";
 import {
   ForecastChart,
   MenuMatrixChart,
@@ -110,7 +110,7 @@ export function Overview({
           ]}
         />
         <div className="flex items-center gap-2">
-          <span className="hidden text-[12px] text-ink-muted sm:inline">Buckets cut at midnight PKT</span>
+          <span className="hidden text-[12px] text-ink-muted sm:inline">Days end at midnight PKT</span>
           <Button size="sm" variant="secondary" onClick={() => window.print()}>
             <Download size={14} strokeWidth={1.75} /> Export
           </Button>
@@ -125,7 +125,7 @@ export function Overview({
             {anomalies.map((a) => `${a.cashier_name_snapshot} (${a.shift_label}) refunded ${formatPKR(a.refunds_total_pkr)} across ${a.refund_count} order${a.refund_count > 1 ? "s" : ""}`).join("; ")}. That is over 10% of the shift&apos;s sales.
           </p>
           <Button size="sm" variant="danger" onClick={() => askAI("Show refunds by cashier shift")}>
-            Ask AI
+            Ask assistant
           </Button>
         </div>
       )}
@@ -150,7 +150,7 @@ export function Overview({
           value={<span>{refundCount} <span className="text-ink-muted">·</span> {formatPKR(refunds)}</span>}
           delta={pct(refunds, sum(prevSlice, "refunds"))}
           goodWhenUp={false}
-          sub="100% reason-audited"
+          sub="Every refund has a reason"
           footer={<Spark values={series30.map((d) => d.refunds)} color="#9E3B31" />}
         />
         <Kpi
@@ -181,7 +181,7 @@ export function Overview({
             title="Gross vs net revenue"
             subtitle={period === "1" ? "Last 7 full days. Today is still open." : "Net = gross − verified refunds, closed days only. Bars show refunds."}
             action={
-              <div className="hidden items-center gap-3 text-[11.5px] text-ink-muted sm:flex">
+              <div className="hidden items-center gap-3 text-[12px] text-ink-muted sm:flex">
                 <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-ink" />Net</span>
                 <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 border-t-2 border-dashed border-accent" />Gross</span>
                 <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-status-red" />Refunds</span>
@@ -189,7 +189,7 @@ export function Overview({
             }
           />
           <div className="px-2 pb-3 sm:px-3">
-            <RevenueChart data={period === "1" ? series30.slice(-8, -1) : series.slice(0, -1)} />
+            <RevenueChart data={period === "1" ? series30.slice(-8, -1) : series.slice(0, -1)} height={384} />
           </div>
         </Card>
 
@@ -219,11 +219,11 @@ export function Overview({
                   onClick={() => setQuad(on ? null : q)}
                   className={cn("flex flex-col items-start gap-0.5 bg-surface px-3.5 py-2.5 text-left transition-colors hover:bg-surface-subtle", on && "bg-surface-subtle")}
                 >
-                  <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink">
+                  <span className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
                     <span className="size-2 rounded-full" style={{ background: m.color }} />
                     {m.short} · {m.label}
                   </span>
-                  <span className="tabular-nums-mono text-[11px] text-ink-muted">{counts(q)} dishes</span>
+                  <span className="tabular-nums-mono text-[12px] text-ink-muted">{counts(q)} dishes</span>
                 </button>
               );
             })}
@@ -247,7 +247,7 @@ export function Overview({
                     {q3[0].name} · <span className="tabular-nums-mono">{formatPKR(q3[0].selling_price_pkr)}</span> · only {q3[0].units_sold} sold. Price review suggested.
                   </p>
                   <Button size="sm" variant="secondary" onClick={() => askAI("Show expensive slow-moving items")}>
-                    <Sparkles size={13} className="text-accent" /> Ask AI about Q3
+                    <MessageSquareText size={13} strokeWidth={1.75} /> Ask about Q3
                   </Button>
                 </>
               )}
@@ -282,7 +282,7 @@ export function Overview({
             title="Peak hours & order channel"
             subtitle="Average orders per hour, 12 PM to 12 AM"
             action={
-              <div className="hidden items-center gap-3 text-[11.5px] text-ink-muted sm:flex">
+              <div className="hidden items-center gap-3 text-[12px] text-ink-muted sm:flex">
                 <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-status-blue" />Table</span>
                 <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-accent" />Waiter</span>
                 <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-[#5C5B57]" />Takeaway</span>
@@ -290,7 +290,7 @@ export function Overview({
             }
           />
           <div className="px-2 pb-3 sm:px-3">
-            <PeakHoursChart data={hourlyChannelMix(s)} />
+            <PeakHoursChart data={hourlyChannelMix(s)} height={350} />
           </div>
         </Card>
       </div>
@@ -308,14 +308,14 @@ export function Overview({
         <Card>
           <CardHeader title="Net sales vs overheads" subtitle="Rent, gas, power, salaries. Stock purchases excluded." />
           <div className="px-2 pb-3 sm:px-3">
-            <SalesVsExpensesChart data={salesVsExpenses(series30.slice(-28), s)} height={220} />
+            <SalesVsExpensesChart data={salesVsExpenses(series30.slice(-28), s)} height={248} />
           </div>
         </Card>
         <Card>
           <CardHeader title="Guest sentiment" subtitle="From receipt QR reviews · 5 aspects" />
           <div className="px-4 pb-5 sm:px-5">
             <SentimentBars rows={sentimentAspects(s)} />
-            <div className="mt-4 flex items-center gap-4 text-[11px] text-ink-muted">
+            <div className="mt-4 flex items-center gap-4 text-[12px] text-ink-muted">
               <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-status-green" />Positive</span>
               <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#C9C3B8]" />Neutral</span>
               <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-status-red" />Negative</span>
@@ -331,7 +331,7 @@ export function Overview({
             subtitle="Net sales for the last 3 weeks and the next 7 days, with an 80% range. Learned from your own daily sales."
             action={
               <Button size="sm" variant="secondary" onClick={() => askAI("Agle 7 din mein kitni sale hogi? Din ke hisaab se batao.")}>
-                <Sparkles size={14} /> Ask AI
+                <MessageSquareText size={14} strokeWidth={1.75} /> Ask assistant
               </Button>
             }
           />
@@ -342,14 +342,14 @@ export function Overview({
               format={(v) => formatPKR(v)}
               todayLabel={sales.rows.find((r) => r.actual === null)?.day}
             />
-            <div className="mx-2 space-y-3 rounded-md border border-hairline bg-canvas p-4 text-[12.5px]">
-              <p className="tabular-nums-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">Next 7 days</p>
+            <div className="mx-3 space-y-3 border-t border-hairline pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6 text-[12.5px]">
+              <p className="text-[12px] text-ink-muted">Next 7 days</p>
               <p className="tabular-nums-mono text-2xl font-semibold text-ink">{formatPKR(sales.total)}</p>
               <p className="text-ink-secondary">
                 Likely between <span className="tabular-nums-mono">{formatPKR(sales.low)}</span> and{" "}
                 <span className="tabular-nums-mono">{formatPKR(sales.high)}</span>
               </p>
-              <div className="space-y-1 border-t border-hairline pt-3 text-[11.5px] text-ink-muted">
+              <div className="space-y-1 border-t border-hairline pt-3 text-[12px] text-ink-muted">
                 <p>{sales.method} · {sales.trainedOnDays} days of history</p>
                 {sales.errorPct !== null && <p>Last week it was off by <span className="tabular-nums-mono">{sales.errorPct}%</span></p>}
                 {sales.note && <p className="text-status-amber">{sales.note}</p>}
@@ -373,8 +373,8 @@ export function Overview({
         />
         <div className="grid gap-4 px-2 pb-4 sm:px-3 lg:grid-cols-[1fr_260px]">
           <ForecastChart data={fcRows} unit={ingr?.unit ?? ""} />
-          <div className="mx-2 space-y-3 rounded-md border border-hairline bg-canvas p-4 text-[12.5px]">
-            <p className="tabular-nums-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">Next 7 days</p>
+          <div className="mx-3 space-y-3 border-t border-hairline pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6 text-[12.5px]">
+            <p className="text-[12px] text-ink-muted">Next 7 days</p>
             <p className="tabular-nums-mono text-2xl font-semibold text-ink">
               {fcRows.filter((d) => d.actual === null).reduce((a, d) => a + (d.forecast ?? 0), 0).toFixed(1)} {ingr?.unit}
             </p>

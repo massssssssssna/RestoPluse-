@@ -171,7 +171,7 @@ export function CashierApp() {
         <LogoMark tone="light" size={26} />
         <div className="leading-tight">
           <p className="text-[14.5px] font-semibold">Cashier shift · {ME.name}</p>
-          <p className="tabular-nums-mono text-[11.5px] text-white/50">
+          <p className="tabular-nums-mono text-[12px] text-white/65">
             {shift ? `${shift.shift_label} · opened ${formatPKTDateTime(shift.opened_at)}` : "No open shift"}
           </p>
         </div>
@@ -183,22 +183,22 @@ export function CashierApp() {
               ["Net in drawer", formatPKR(shift.net_expected_pkr), "text-[#D9B6A3]"],
             ].map(([l, v, c]) => (
               <div key={l} className="bg-ink px-4 py-1.5">
-                <p className="tabular-nums-mono text-[9.5px] uppercase tracking-[0.14em] text-white/40">{l}</p>
+                <p className="text-[12px] text-white/60">{l}</p>
                 <p className={cn("tabular-nums-mono text-[14px] font-semibold", c)}>{v}</p>
               </div>
             ))}
           </div>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <span className="tabular-nums-mono hidden text-[11px] text-white/40 xl:inline">F2 search · F8 pay</span>
+          <span className="tabular-nums-mono hidden text-[12px] text-white/60 xl:inline">F2 search · F8 pay</span>
           {shift ? (
-            <Button variant="secondary" size="md" className="border-white/15 bg-white/5 text-white hover:bg-white/10" onClick={() => setHandover(true)}>
+            <Button variant="onDark" size="md" onClick={() => setHandover(true)}>
               End shift
             </Button>
           ) : (
             <Button variant="primary" onClick={() => void demo.openShift(ME, new Date().getHours() < 17 ? "Morning" : "Evening", 15000)}>Open shift</Button>
           )}
-          <button onClick={() => void signOutEverywhere()} className="flex size-9 items-center justify-center rounded-md text-white/50 hover:text-white" aria-label="Sign out">
+          <button onClick={() => void signOutEverywhere()} className="flex size-9 items-center justify-center rounded-md text-white/65 hover:text-white" aria-label="Sign out">
             <LogOut size={17} />
           </button>
         </div>
@@ -287,7 +287,7 @@ export function CashierApp() {
             <>
               <div className="flex items-start justify-between border-b border-hairline px-6 py-4">
                 <div>
-                  <p className="tabular-nums-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">{isPaidLike(order) ? "Paid bill" : "Checkout"}</p>
+                  <p className="text-[12px] font-medium text-ink-muted">{isPaidLike(order) ? "Paid bill" : "Checkout"}</p>
                   <p className="tabular-nums-mono mt-0.5 font-display text-2xl font-bold">#{order.order_number}</p>
                   <p className="text-[13px] text-ink-muted">
                     {order.table_name_snapshot ? `${order.floor_name_snapshot} · ${order.table_name_snapshot}` : "Takeaway"} · served by {order.server_name_snapshot ?? order.actor_name_snapshot}
@@ -305,7 +305,7 @@ export function CashierApp() {
                           <td className="tabular-nums-mono w-10 py-2.5 font-semibold">{it.qty}×</td>
                           <td className="py-2.5">
                             <span className={cn(it.voided_at && "line-through")}>{it.item_name_snapshot}</span>
-                            {it.voided_at && <span className="ml-2 text-[11.5px]">removed · {it.void_reason}</span>}
+                            {it.voided_at && <span className="ml-2 text-[12px]">removed · {it.void_reason}</span>}
                             {!it.voided_at && order.status === "PENDING" && paidSoFar === 0 && (
                               <VoidButton label={it.item_name_snapshot} onVoid={(reason) => demo.voidItem(order.id, it.id, reason)} />
                             )}
@@ -504,7 +504,7 @@ function WalkIn({ cart, s, onCreate }: { cart: ReturnType<typeof useCart>; s: Re
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-b border-hairline px-6 py-4">
-        <p className="tabular-nums-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Walk-in takeaway</p>
+        <p className="text-[12px] font-medium text-ink-muted">Walk-in takeaway</p>
         <p className="mt-0.5 font-display text-2xl font-bold">Counter order</p>
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-4">

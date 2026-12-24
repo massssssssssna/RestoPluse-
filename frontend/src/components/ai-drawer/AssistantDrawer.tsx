@@ -175,7 +175,7 @@ export function AssistantDrawer({
       title={
         <span className="flex items-center gap-2">
           Assistant
-          <span className="inline-flex h-[22px] items-center gap-1 rounded-[5px] border border-hairline bg-surface-subtle px-2 text-[11.5px] font-medium text-ink-secondary">
+          <span className="inline-flex h-[22px] items-center gap-1 rounded-[5px] border border-hairline bg-surface-subtle px-2 text-[12px] font-medium text-ink-secondary">
             <span className="size-1.5 rounded-full bg-accent" /> {identity} · AI
           </span>
         </span>
@@ -222,7 +222,7 @@ export function AssistantDrawer({
                     {m.tools && (
                       <div className="flex flex-wrap gap-1.5 pl-0.5">
                         {m.tools.map((t) => (
-                          <span key={t} className="inline-flex h-5 items-center rounded border border-hairline bg-surface px-1.5 text-[10.5px] text-ink-muted">
+                          <span key={t} className="inline-flex h-5 items-center rounded border border-hairline bg-surface px-1.5 text-[12px] text-ink-muted">
                             Checked: {toolLabel(t)}
                           </span>
                         ))}
@@ -235,7 +235,7 @@ export function AssistantDrawer({
             {thinking && (
               <div className="flex flex-wrap items-center gap-1.5 pl-[38px]">
                 {thinking.map((t) => (
-                  <span key={t} className="tabular-nums-mono inline-flex h-6 items-center gap-1.5 rounded border border-[#E6D3C6] bg-accent-soft px-2 text-[11px] text-accent">
+                  <span key={t} className="tabular-nums-mono inline-flex h-6 items-center gap-1.5 rounded border border-[#E6D3C6] bg-accent-soft px-2 text-[12px] text-accent">
                     <Loader2 size={11} className="animate-spin" /> {t === "thinking" ? "Thinking" : `Checking ${toolLabel(t).toLowerCase()}`}
                   </span>
                 ))}
@@ -266,7 +266,7 @@ export function AssistantDrawer({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={scope === "manager" ? "Aaj konsi mehngi dish nahi biki?" : "Ask about your restaurants…"}
-                className="flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted/70"
+                className="flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
               />
               <button
                 type="submit"

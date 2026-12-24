@@ -137,7 +137,7 @@ export function TableKiosk() {
             {t.label}
             <span
               className={cn(
-                "tabular-nums-mono min-w-[22px] rounded-full px-1.5 py-0.5 text-[11.5px] font-semibold",
+                "tabular-nums-mono min-w-[22px] rounded-full px-1.5 py-0.5 text-[12px] font-semibold",
                 (t.k === "orders" ? showOrders : !showOrders) ? "bg-ink text-white" : "bg-surface-subtle text-ink-secondary"
               )}
             >
@@ -172,7 +172,7 @@ export function TableKiosk() {
           cart.lines.map((l) => {
             const m = s.menu.find((x) => x.id === l.menu_item_id)!;
             return (
-              <div key={l.menu_item_id} className="glass rounded-xl p-3">
+              <div key={l.menu_item_id} className="panel rounded-xl p-3">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-medium">{m.name}</p>
@@ -208,7 +208,7 @@ export function TableKiosk() {
         >
           Send order to kitchen <ArrowRight size={18} />
         </button>
-        <p className="mt-2 text-center text-[11.5px] text-ink-muted">Prices include tax. You pay at the end.</p>
+        <p className="mt-2 text-center text-[12px] text-ink-muted">Prices include tax. You pay at the end.</p>
       </div>
     </div>
   );
@@ -267,7 +267,7 @@ export function TableKiosk() {
         {/* Menu */}
         <main className="flex min-w-0 flex-1 flex-col">
           {guest && (
-            <p className="flex shrink-0 items-center gap-1.5 border-b border-hairline bg-surface-subtle px-3 py-2 text-[11.5px] text-ink-secondary sm:px-5">
+            <p className="flex shrink-0 items-center gap-1.5 border-b border-hairline bg-surface-subtle px-3 py-2 text-[12px] text-ink-secondary sm:px-5">
               <QrCode size={13} strokeWidth={1.75} className="text-ink-muted" />
               Ordering for table {table.name} from your phone. Everyone who scans this table shares its orders.
             </p>
@@ -299,7 +299,7 @@ export function TableKiosk() {
                     <button onClick={() => setDetail(m.id)} className="relative flex w-[38%] shrink-0 items-center justify-center bg-[#F3F1EC]">
                       <Plate name={m.name} category={m.category_name} size={guest ? 92 : 112} className="transition-transform duration-500 group-hover:scale-105" />
                       {m.is_trending && (
-                        <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-white">
+                        <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-white">
                           <Flame size={11} className="text-[#D9B6A3]" /> Trending
                         </span>
                       )}
@@ -307,7 +307,7 @@ export function TableKiosk() {
                     <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
                       <p className="text-[15px] font-semibold leading-snug sm:text-[16px]">{m.name}</p>
                       <p className="mt-1 line-clamp-2 text-[12.5px] text-ink-muted">{m.description}</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                      <div className="mt-1.5 flex flex-wrap gap-1.5 text-[12px]">
                         {m.dietary_tags?.map((t) => (
                           <span key={t} className={cn("inline-flex items-center gap-1 rounded px-1.5 py-0.5", t === "Veg" ? "bg-[#EDF1EB] text-status-green" : "bg-surface-subtle text-ink-secondary")}>
                             {t === "Veg" && <Leaf size={10} />}
@@ -317,7 +317,7 @@ export function TableKiosk() {
                         <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-ink-secondary">{m.prep_minutes} min</span>
                       </div>
                       <div className="mt-auto flex items-center justify-between pt-3">
-                        <span className="tabular-nums-mono text-[16px] font-semibold">{formatPKR(m.selling_price_pkr)}</span>
+                        <span className="tabular-nums-mono text-[15px] font-semibold whitespace-nowrap">{formatPKR(m.selling_price_pkr)}</span>
                         {!m.is_available ? (
                           <span className="inline-flex h-12 items-center rounded-lg border border-hairline px-4 text-[13px] font-medium text-ink-muted">Sold out today</span>
                         ) : n === 0 ? (
@@ -326,9 +326,9 @@ export function TableKiosk() {
                           </button>
                         ) : (
                           <div className="flex items-center rounded-lg bg-ink text-white">
-                            <button onClick={() => cart.add(m.id, -1)} className="flex size-12 items-center justify-center" aria-label="Less"><Minus size={17} /></button>
+                            <button onClick={() => cart.add(m.id, -1)} className="flex h-12 w-10 items-center justify-center" aria-label="Less"><Minus size={17} /></button>
                             <span className="tabular-nums-mono w-6 text-center text-[16px] font-bold">{n}</span>
-                            <button onClick={() => cart.add(m.id, 1)} className="flex size-12 items-center justify-center" aria-label="More"><Plus size={17} /></button>
+                            <button onClick={() => cart.add(m.id, 1)} className="flex h-12 w-10 items-center justify-center" aria-label="More"><Plus size={17} /></button>
                           </div>
                         )}
                       </div>

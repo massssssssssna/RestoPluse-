@@ -111,7 +111,7 @@ export function ManagerApp() {
             <p className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
               <span className="size-1.5 rounded-full bg-status-green" /> Access active
             </p>
-            <p className="tabular-nums-mono mt-0.5 text-[11.5px] text-ink-muted">{daysLeft} days left on plan</p>
+            <p className="tabular-nums-mono mt-0.5 text-[12px] text-ink-muted">{daysLeft} days left on plan</p>
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-subtle">
               <div className="h-full rounded-full bg-ink" style={{ width: `${Math.min(100, (daysLeft / 90) * 100)}%` }} />
             </div>
