@@ -10,15 +10,22 @@
 You MUST make this look like authentic, bespoke enterprise hospitality software (Toast POS / Square for Restaurants / Stripe / Linear) — NEVER generic AI output:
 - **Design Tokens Already Configured in `src/app/globals.css`:**
   - Canvas `#F8F7F4` (`bg-canvas`), Surfaces `#FFFFFF` (`bg-surface`), Subtle `#F3F1EC` (`bg-surface-subtle`), 1px Hairline Borders `#E2DED6` (`border-hairline`)
-  - Primary Ink `#161618` (`text-ink`), Secondary `#4B4A46` (`text-ink-secondary`), Muted `#76746E` (`text-ink-muted`)
-  - Accent Terracotta Copper `#C2410C` (`bg-accent`, `text-accent`) — restrained use for primary CTAs & active nav only
-  - Semantic Muted Status: Green `#15803D`, Amber `#B45309`, Crimson `#B91C1C`, Steel Blue `#1D4ED8`
-  - **Dark Mode (`#111214` / `#1C1E22`) is STRICTLY EXCLUSIVE to `/kitchen` Wall-LCD KDS**
+  - Primary Ink `#161618` (`text-ink`), Secondary `#4B4A46` (`text-ink-secondary`), Muted `#66645E` (`text-ink-muted`)
+  - Accent Terracotta Copper `#9A4A2C` (`bg-accent`, `text-accent`) — restrained use for primary CTAs & active nav only
+  - Semantic Muted Status: Green `#3F6A4C`, Ochre `#8F6624`, Brick `#9E3B31`, Slate `#4E6278`
+  - Type: **Archivo** everywhere (`font-poster` = the same family set narrow and heavy, for landing/login headlines). JetBrains Mono is for numbers only, never for labels
+  - Kitchen ticket paper `#F3EEE4` (`ticket-paper`, `ticket-edge`) is the brand motif: KDS rail, landing hero, login
+  - **Dark Mode is STRICTLY EXCLUSIVE to `/kitchen` Wall-LCD KDS** (plus the landing hero/journey/footer and the login side panel)
 - **STRICT BLACKLIST (NEVER DO THESE):**
   - ZERO purple/indigo/blue/pink neon gradients (`from-purple-*`, `to-blue-*`, gradient buttons, glow rings)
   - ZERO glassmorphism floating orbs or frosted dark SaaS hero sections
   - ZERO emoji clutter in navigation, KPI labels, headers, or badges — use thin-stroke `lucide-react` icons (`strokeWidth={1.75}`)
   - ZERO bloated heavy shadows — use crisp 1px borders (`border-hairline`) and tonal surface elevation
+  - ZERO glass, gloss, sheen, gradient cards, floating bubbles, light ribbons or glows. Surfaces are flat: `panel` (1px border) and `field`
+  - ZERO small label above a heading, section numbers (01/02/03), uppercase letter-spaced labels, or italic serif headlines
+  - ZERO coloured bar down one side of a card, card inside a card, auto-scrolling strips or pulsing dots
+  - ZERO text under 12px on screen (printed receipts excepted); muted text must pass 4.5:1
+  - Check with `npx impeccable detect http://localhost:3000` (https://github.com/pbakaus/impeccable) before a design PR
   - ZERO unaligned numbers — ALL `PKR` prices, order numbers (`#RP-1042`), timers, and stock weights MUST use `.tabular-nums-mono` (`JetBrains Mono` + `tabular-nums`) formatted via `src/lib/format.ts` (`Asia/Karachi` PKT UTC+5)
 
 ---
